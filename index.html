@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flota</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #EDEFF2; --panel: #FFFFFF; --line: #D7DBE1; --ink: #1B2029; --dim: #5E6774;
+    --amber: #B97410; --amber-btn: #E8A33D; --teal: #2E7A65; --rust: #A8432C;
+    --placa: #F2C230;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12161C; --panel: #1A1F27; --line: #2A303B; --ink: #E7E4DA; --dim: #8B93A1;
+            --amber: #E8A33D; --teal: #4E9C86; --rust: #D0664B; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  header .fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  header h1 { margin: 0; font-size: 22px; }
+  header small { color: var(--dim); }
+  nav { display: flex; gap: 6px; overflow-x: auto; margin-top: 10px; }
+  nav button { flex: none; background: transparent; border: 1px solid var(--line); color: var(--ink); padding: 7px 12px; border-radius: 100px; font-size: 14px; }
+  nav button.activo { background: var(--amber-btn); border-color: var(--amber-btn); color: #1A1206; font-weight: 600; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  button { font-family: inherit; cursor: pointer; }
+  .btn { background: var(--amber-btn); color: #1A1206; border: none; padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 14px; }
+  .btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); padding: 8px 14px; border-radius: 8px; font-size: 14px; }
+  .btn-link { background: none; border: none; color: var(--dim); font-size: 13px; padding: 4px 6px; }
+  .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .cifra { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .cifra .num { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cifra .lbl { color: var(--dim); font-size: 13px; margin-top: 4px; }
+  h2 { font-size: 17px; margin: 18px 0 10px; }
+  .caja { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th { text-align: left; font-size: 12px; color: var(--dim); font-weight: 500; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 14px; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tr.click { cursor: pointer; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td input, td textarea { width: 100%; min-width: 80px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; color: var(--ink); font-size: 14px; font-family: inherit; }
+  .placa { font-family: ui-monospace, monospace; background: var(--placa); color: #16181C; padding: 2px 7px; border-radius: 4px; font-size: 13px; border: 1px solid rgba(0,0,0,.35); }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 100px; font-size: 12px; font-weight: 500; }
+  .ok { background: rgba(78,156,134,.16); color: var(--teal); }
+  .warn { background: rgba(232,163,61,.18); color: var(--amber); }
+  .bad { background: rgba(192,85,59,.16); color: var(--rust); }
+  .vacio { color: var(--dim); padding: 24px; text-align: center; white-space: normal; }
+  .form { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; max-width: 560px; }
+  .campo { margin-bottom: 12px; }
+  .campo label { display: block; font-size: 12px; color: var(--dim); margin-bottom: 4px; }
+  .campo input, .campo select, .campo textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 9px 10px; color: var(--ink); font-size: 15px; font-family: inherit; }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .barra { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .msg { font-size: 14px; min-height: 1.2em; margin: 8px 0; }
+  .msg.error { color: var(--rust); } .msg.bien { color: var(--teal); }
+  dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 0; width: min(640px, 96vw); max-height: 90vh; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .dlg-cab { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .dlg-cab h3 { margin: 0; font-size: 16px; display: flex; gap: 8px; align-items: center; }
+  .dlg-cuerpo { padding: 16px 18px; overflow-y: auto; }
+  .ficha { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px 16px; margin-bottom: 14px; }
+  .ficha .k { font-size: 12px; color: var(--dim); } .ficha .v { font-size: 14px; }
+  #login { max-width: 380px; margin: 60px auto; }
+  .oculto { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- ============ INICIO DE SESIÓN ============ -->
+<section id="login" class="form oculto">
+  <h1 style="margin-top:0">Flota</h1>
+  <form id="form-login">
+    <div class="campo"><label>Correo</label><input name="correo" type="email" required autocomplete="email"></div>
+    <div class="campo"><label>Contraseña</label><input name="clave" type="password" required autocomplete="current-password"></div>
+    <div class="msg error" id="msg-login"></div>
+    <button class="btn" type="submit">Entrar</button>
+  </form>
+</section>
+
+<!-- ============ APLICACIÓN ============ -->
+<div id="app" class="oculto">
+  <header>
+    <div class="fila">
+      <div><h1>Flota</h1><small id="quien"></small></div>
+      <button class="btn-link" id="btn-salir">Salir</button>
+    </div>
+    <nav id="menu">
+      <button data-vista="inicio" class="activo">Inicio</button>
+      <button data-vista="flota">Flota</button>
+      <button data-vista="semana" class="solo-admin">Registrar semana</button>
+      <button data-vista="gasto" class="solo-admin">Registrar gasto</button>
+      <button data-vista="conductores">Conductores</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Inicio -->
+    <section id="v-inicio">
+      <div class="cifras" id="cifras"></div>
+      <h2>Documentos vencidos o por vencer</h2>
+      <div class="caja"><table><thead><tr><th>Interno</th><th>Placa</th><th>Documento</th><th>Vence</th><th>Estado</th></tr></thead><tbody id="t-vencimientos"></tbody></table></div>
+    </section>
+
+    <!-- Flota -->
+    <section id="v-flota" class="oculto">
+      <div class="barra"><h2 style="margin:0">Vehículos</h2><button class="btn solo-admin" id="btn-nuevo-carro">+ Agregar carro</button></div>
+      <div class="caja"><table>
+        <thead><tr><th>Interno</th><th>Placa</th><th>Empresa</th><th>Marca / línea</th><th>Conductor</th><th>Documentos</th></tr></thead>
+        <tbody id="t-flota"></tbody>
+      </table></div>
+    </section>
+
+    <!-- Registrar semana -->
+    <section id="v-semana" class="oculto">
+      <div class="barra">
+        <h2 style="margin:0">Ingresos de la semana</h2>
+        <div class="campo" style="margin:0"><label>Lunes de la semana</label><input type="date" id="semana-fecha"></div>
+      </div>
+      <div class="caja"><table>
+        <thead><tr><th>Interno</th><th class="num">Días</th><th class="num">Producido</th><th class="num">Pago conductor</th><th>Novedades</th></tr></thead>
+        <tbody id="t-semana"></tbody>
+      </table></div>
+      <div class="msg" id="msg-semana"></div>
+      <button class="btn" id="btn-guardar-semana">Guardar semana</button>
+    </section>
+
+    <!-- Registrar gasto -->
+    <section id="v-gasto" class="oculto">
+      <h2>Registrar gasto</h2>
+      <form class="form" id="form-gasto">
+        <div class="dos">
+          <div class="campo"><label>Carro</label><select name="vehiculo_id" required class="sel-carros"></select></div>
+          <div class="campo"><label>Fecha</label><input name="fecha" type="date" required></div>
+        </div>
+        <div class="dos">
+          <div class="campo"><label>Categoría</label>
+            <select name="categoria" required>
+              <option value="mantenimiento">Mantenimiento</option><option value="repuestos">Repuestos</option>
+              <option value="llantas">Llantas</option><option value="rodamiento">Rodamiento a la empresa</option>
+              <option value="seguros">Seguros</option><option value="impuestos">Impuestos</option>
+              <option value="multas">Multas</option><option value="otros">Otros</option>
+            </select></div>
+          <div class="campo"><label>Valor (pesos)</label><input name="valor" type="number" min="1" step="1" required inputmode="numeric"></div>
+        </div>
+        <div class="campo"><label>Descripción</label><input name="descripcion" placeholder="Ej. cambio de bandas"></div>
+        <div class="dos">
+          <div class="campo"><label>Kilometraje</label><input name="kilometraje" type="number" min="0" inputmode="numeric"></div>
+          <div class="campo"><label>Proveedor</label><input name="proveedor"></div>
+        </div>
+        <div class="msg" id="msg-gasto"></div>
+        <button class="btn" type="submit">Guardar gasto</button>
+      </form>
+      <h2>Últimos gastos</h2>
+      <div class="caja"><table><thead><tr><th>Fecha</th><th>Interno</th><th>Categoría</th><th>Descripción</th><th class="num">Valor</th></tr></thead><tbody id="t-gastos"></tbody></table></div>
+    </section>
+
+    <!-- Conductores -->
+    <section id="v-conductores" class="oculto">
+      <h2>Conductor actual por carro</h2>
+      <div class="caja"><table><thead><tr><th>Interno</th><th>Placa</th><th>Conductor</th><th>Desde</th></tr></thead><tbody id="t-asignados"></tbody></table></div>
+
+      <div class="solo-admin">
+        <h2>Asignar conductor a un carro</h2>
+        <form class="form" id="form-asignar">
+          <div class="dos">
+            <div class="campo"><label>Carro</label><select name="vehiculo" required class="sel-carros"></select></div>
+            <div class="campo"><label>Conductor</label><select name="conductor" required id="sel-conductores"></select></div>
+          </div>
+          <div class="campo"><label>Desde</label><input name="fecha" type="date" required></div>
+          <div class="msg" id="msg-asignar"></div>
+          <button class="btn" type="submit">Asignar</button>
+        </form>
+
+        <h2>Nuevo conductor</h2>
+        <form class="form" id="form-conductor">
+          <div class="dos">
+            <div class="campo"><label>Nombre</label><input name="nombre" required></div>
+            <div class="campo"><label>Cédula</label><input name="cedula" required inputmode="numeric"></div>
+          </div>
+          <div class="dos">
+            <div class="campo"><label>Teléfono</label><input name="telefono" inputmode="tel"></div>
+            <div class="campo"><label>Categoría licencia</label><input name="categoria_licencia" placeholder="Ej. C2"></div>
+          </div>
+          <div class="campo"><label>Vence licencia</label><input name="vence_licencia" type="date"></div>
+          <div class="msg" id="msg-conductor"></div>
+          <button class="btn" type="submit">Guardar conductor</button>
+        </form>
+      </div>
+
+      <h2>Todos los conductores</h2>
+      <div class="caja"><table><thead><tr><th>Nombre</th><th>Cédula</th><th>Teléfono</th><th>Licencia</th><th>Vence licencia</th></tr></thead><tbody id="t-conductores"></tbody></table></div>
+    </section>
+  </main>
+</div>
+
+<!-- Hoja de vida del carro -->
+<dialog id="dlg-carro">
+  <div class="dlg-cab"><h3 id="carro-titulo"></h3><button class="btn-link" data-cerrar>Cerrar</button></div>
+  <div class="dlg-cuerpo">
+    <div class="ficha" id="carro-ficha"></div>
+    <button class="btn-ghost solo-admin" id="btn-editar-carro">Editar datos</button>
+    <h2>Documentos</h2>
+    <div class="caja"><table><thead><tr><th>Documento</th><th>Vence</th><th>Estado</th></tr></thead><tbody id="carro-docs"></tbody></table></div>
+    <form class="form solo-admin" id="form-doc" style="margin-top:10px">
+      <div class="dos">
+        <div class="campo"><label>Documento</label>
+          <select name="tipo"><option>SOAT</option><option>Técnico-mecánica</option><option>Tarjeta de operación</option>
+            <option>Póliza RC contractual</option><option>Póliza RC extracontractual</option><option>Tarjeta de propiedad</option><option>Otro</option></select></div>
+        <div class="campo"><label>Nueva fecha de vencimiento</label><input name="fecha_vencimiento" type="date" required></div>
+      </div>
+      <div class="msg" id="msg-doc"></div>
+      <button class="btn" type="submit">Actualizar vencimiento</button>
+    </form>
+    <h2>Resumen por mes</h2>
+    <div class="caja"><table><thead><tr><th>Mes</th><th class="num">Producido</th><th class="num">Conductor</th><th class="num">Gastos</th><th class="num">Neto</th></tr></thead><tbody id="carro-resumen"></tbody></table></div>
+  </div>
+</dialog>
+
+<!-- Crear / editar carro -->
+<dialog id="dlg-form-carro">
+  <div class="dlg-cab"><h3 id="form-carro-titulo">Nuevo carro</h3><button class="btn-link" data-cerrar>Cerrar</button></div>
+  <div class="dlg-cuerpo">
+    <form id="form-carro">
+      <input type="hidden" name="id">
+      <div class="dos">
+        <div class="campo"><label>N.º interno</label><input name="numero_interno" required></div>
+        <div class="campo"><label>Placa</label><input name="placa" required></div>
+      </div>
+      <div class="dos">
+        <div class="campo"><label>Empresa afiliada</label><select name="empresa_id" id="sel-empresas"></select></div>
+        <div class="campo"><label>Clase</label>
+          <select name="clase"><option value="">—</option><option>Buseta</option><option>Microbús</option><option>Bus</option><option>Campero</option><option>Automóvil</option><option>Otro</option></select></div>
+      </div>
+      <div class="dos">
+        <div class="campo"><label>Marca</label><input name="marca"></div>
+        <div class="campo"><label>Línea</label><input name="linea" placeholder="Ej. NPR"></div>
+      </div>
+      <div class="dos">
+        <div class="campo"><label>Modelo (año)</label><input name="modelo" type="number" min="1970" max="2100"></div>
+        <div class="campo"><label>Serie / VIN</label><input name="serie"></div>
+      </div>
+      <div class="campo"><label>Fecha de matrícula</label><input name="fecha_matricula" type="date"></div>
+      <div class="msg" id="msg-carro"></div>
+      <button class="btn" type="submit">Guardar</button>
+    </form>
+  </div>
+</dialog>
+
+<script>
+// =====================================================================
+// 1. CONEXIÓN CON SUPABASE
+//    Pega aquí la URL del proyecto y la clave pública "anon"
+//    (Supabase > Project Settings > API). Nunca pegues la clave service_role.
+// =====================================================================
+const SUPABASE_URL = 'https://sazgneluminlesxfumcn.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_uAfNteg81DrpKLkMJx58Lw_2LjCqjEZ';
+
+if (!window.supabase) {
+  document.body.innerHTML = '<p style="padding:24px;font-family:system-ui">No cargó la librería de Supabase. Revisa tu conexión a internet y recarga la página.</p>';
+  throw new Error('supabase-js no cargó');
+}
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// =====================================================================
+// 2. AYUDANTES
+// =====================================================================
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => document.querySelectorAll(sel);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pesos = (n) => '$' + Number(n || 0).toLocaleString('es-CO', { maximumFractionDigits: 0 });
+const fecha = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—');
+const hoyISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const nombreMes = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' });
+
+function lunesDe(iso) {
+  const d = new Date(iso + 'T12:00:00');
+  const dia = (d.getDay() + 6) % 7; // 0 = lunes
+  d.setDate(d.getDate() - dia);
+  return d.toISOString().slice(0, 10);
+}
+
+function badge(semaforo, dias) {
+  if (semaforo === 'vencido') return `<span class="badge bad">Vencido hace ${-dias} días</span>`;
+  if (semaforo === 'vence en 7 días' || semaforo === 'vence en 30 días') return `<span class="badge warn">Faltan ${dias} días</span>`;
+  return '<span class="badge ok">Al día</span>';
+}
+
+function mensaje(id, texto, tipo) {
+  const el = $(id);
+  el.textContent = texto;
+  el.className = 'msg ' + (tipo || '');
+}
+
+function error(e) {
+  console.error(e);
+  if (!e) return 'Ocurrió un error.';
+  if (e.code === '23505') return 'Ese dato ya existe (número interno, placa, cédula o semana repetidos).';
+  if (e.code === '42501') return 'No tienes permiso para hacer esto.';
+  return e.message || 'Ocurrió un error.';
+}
+
+// Datos en memoria
+let soyAdmin = false;
+let carros = [];        // vehiculos con empresa
+let conductores = [];
+let actuales = [];      // v_conductor_actual
+
+// =====================================================================
+// 3. SESIÓN
+// =====================================================================
+async function iniciar() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) { mostrarLogin(); return; }
+
+  const { data: perfil, error: err } = await db.from('perfiles').select('rol, flota_id').eq('id', session.user.id).single();
+  if (err || !perfil) { mostrarLogin('No encontramos tu perfil.'); return; }
+  if (!perfil.flota_id) { mostrarLogin('Tu cuenta todavía no tiene una flota asignada.'); return; }
+
+  soyAdmin = perfil.rol === 'administrador';
+  $('#quien').textContent = `${session.user.email} · ${soyAdmin ? 'Administradora' : 'Solo consulta'}`;
+  $$('.solo-admin').forEach((el) => el.classList.toggle('oculto', !soyAdmin));
+  $('#login').classList.add('oculto');
+  $('#app').classList.remove('oculto');
+  await cargarBase();
+  await mostrarVista('inicio');
+}
+
+function mostrarLogin(texto) {
+  $('#app').classList.add('oculto');
+  $('#login').classList.remove('oculto');
+  mensaje('#msg-login', texto || '', 'error');
+}
+
+$('#form-login').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  mensaje('#msg-login', 'Entrando…');
+  const { error: err } = await db.auth.signInWithPassword({ email: f.get('correo'), password: f.get('clave') });
+  if (err) {
+    const m = err.message || '';
+    let texto = 'No se pudo entrar: ' + m;
+    if (/invalid login credentials/i.test(m)) texto = 'Correo o contraseña incorrectos (Supabase dice: Invalid login credentials).';
+    else if (/not confirmed/i.test(m)) texto = 'Tu usuario no está confirmado. En Supabase > Authentication > Users, confírmalo.';
+    else if (/fetch|network/i.test(m)) texto = 'No hay conexión con Supabase. Revisa tu internet. Detalle: ' + m;
+    mensaje('#msg-login', texto, 'error');
+    return;
+  }
+  iniciar();
+});
+
+$('#btn-salir').addEventListener('click', async () => { await db.auth.signOut(); mostrarLogin(); });
+
+// =====================================================================
+// 4. DATOS QUE USAN VARIAS PANTALLAS
+// =====================================================================
+async function cargarBase() {
+  const [rc, rk, ra] = await Promise.all([
+    db.from('vehiculos').select('*, empresas(nombre)').order('numero_interno'),
+    db.from('conductores').select('*').order('nombre'),
+    db.from('v_conductor_actual').select('*'),
+  ]);
+  carros = rc.data || [];
+  conductores = rk.data || [];
+  actuales = ra.data || [];
+  carros.sort((a, b) => a.numero_interno.localeCompare(b.numero_interno, 'es', { numeric: true }));
+
+  const opcionesCarros = carros.map((c) => `<option value="${c.id}">${esc(c.numero_interno)} · ${esc(c.placa)}</option>`).join('');
+  $$('.sel-carros').forEach((s) => (s.innerHTML = opcionesCarros));
+  $('#sel-conductores').innerHTML = conductores.filter((k) => k.estado === 'activo')
+    .map((k) => `<option value="${k.id}">${esc(k.nombre)} · ${esc(k.cedula)}</option>`).join('');
+}
+
+// =====================================================================
+// 5. NAVEGACIÓN
+// =====================================================================
+const vistas = { inicio: pintarInicio, flota: pintarFlota, semana: pintarSemana, gasto: pintarGastos, conductores: pintarConductores };
+
+async function mostrarVista(nombre) {
+  $$('#menu button').forEach((b) => b.classList.toggle('activo', b.dataset.vista === nombre));
+  Object.keys(vistas).forEach((v) => $('#v-' + v).classList.toggle('oculto', v !== nombre));
+  await vistas[nombre]();
+}
+$('#menu').addEventListener('click', (ev) => { if (ev.target.dataset.vista) mostrarVista(ev.target.dataset.vista); });
+$$('[data-cerrar]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+
+// =====================================================================
+// 6. INICIO
+// =====================================================================
+async function pintarInicio() {
+  const mes = hoyISO().slice(0, 8) + '01';
+  const [rr, rv] = await Promise.all([
+    db.from('v_resumen_mensual').select('producido, pago_conductor, gastos, neto').eq('mes', mes),
+    db.from('v_vencimientos').select('*').neq('semaforo', 'al día').order('dias_restantes'),
+  ]);
+  const filas = rr.data || [];
+  const suma = (k) => filas.reduce((t, f) => t + Number(f[k] || 0), 0);
+  const venc = rv.data || [];
+
+  $('#cifras').innerHTML = `
+    <div class="cifra"><div class="num">${pesos(suma('producido'))}</div><div class="lbl">Producido en ${nombreMes(mes)}</div></div>
+    <div class="cifra"><div class="num">${pesos(suma('pago_conductor') + suma('gastos'))}</div><div class="lbl">Conductores y gastos</div></div>
+    <div class="cifra"><div class="num">${pesos(suma('neto'))}</div><div class="lbl">Neto del mes</div></div>
+    <div class="cifra"><div class="num">${venc.length}</div><div class="lbl">Documentos vencidos o por vencer</div></div>`;
+
+  $('#t-vencimientos').innerHTML = venc.length
+    ? venc.map((v) => `<tr><td>${esc(v.numero_interno)}</td><td><span class="placa">${esc(v.placa)}</span></td>
+        <td>${esc(v.tipo)}</td><td>${fecha(v.fecha_vencimiento)}</td><td>${badge(v.semaforo, v.dias_restantes)}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="vacio">Todos los documentos están al día.</td></tr>';
+}
+
+// =====================================================================
+// 7. FLOTA Y HOJA DE VIDA DEL CARRO
+// =====================================================================
+async function pintarFlota() {
+  const { data: venc } = await db.from('v_vencimientos').select('vehiculo_id, semaforo');
+  const peor = {};
+  (venc || []).forEach((v) => {
+    const nivel = v.semaforo === 'vencido' ? 2 : v.semaforo.startsWith('vence') ? 1 : 0;
+    peor[v.vehiculo_id] = Math.max(peor[v.vehiculo_id] || 0, nivel);
+  });
+  const conductorDe = Object.fromEntries(actuales.map((a) => [a.vehiculo_id, a.conductor]));
+  const etiqueta = ['<span class="badge ok">Al día</span>', '<span class="badge warn">Por vencer</span>', '<span class="badge bad">Vencido</span>'];
+
+  $('#t-flota').innerHTML = carros.length
+    ? carros.map((c) => `<tr class="click" data-id="${c.id}">
+        <td>${esc(c.numero_interno)}</td><td><span class="placa">${esc(c.placa)}</span></td>
+        <td>${esc(c.empresas?.nombre) || '—'}</td><td>${esc([c.marca, c.linea].filter(Boolean).join(' ')) || '—'}</td>
+        <td>${esc(conductorDe[c.id]) || '—'}</td><td>${etiqueta[peor[c.id] || 0]}</td></tr>`).join('')
+    : '<tr><td colspan="6" class="vacio">No hay carros todavía.</td></tr>';
+}
+$('#t-flota').addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-id]'); if (tr) abrirCarro(tr.dataset.id); });
+
+let carroAbierto = null;
+async function abrirCarro(id) {
+  carroAbierto = carros.find((c) => c.id === id);
+  if (!carroAbierto) return;
+  const c = carroAbierto;
+  const actual = actuales.find((a) => a.vehiculo_id === id);
+  $('#carro-titulo').innerHTML = `<span class="placa">${esc(c.placa)}</span> Interno ${esc(c.numero_interno)}`;
+  const dato = (k, v) => `<div><div class="k">${k}</div><div class="v">${esc(v) || '—'}</div></div>`;
+  $('#carro-ficha').innerHTML = dato('Empresa', c.empresas?.nombre) + dato('Clase', c.clase) + dato('Marca', c.marca) +
+    dato('Línea', c.linea) + dato('Modelo', c.modelo) + dato('Serie', c.serie) +
+    dato('Matrícula', c.fecha_matricula ? fecha(c.fecha_matricula) : '') + dato('Conductor actual', actual?.conductor);
+  mensaje('#msg-doc', '');
+  $('#dlg-carro').showModal();
+
+  const [rd, rr] = await Promise.all([
+    db.from('v_vencimientos').select('*').eq('vehiculo_id', id).order('tipo'),
+    db.from('v_resumen_mensual').select('*').eq('vehiculo_id', id).order('mes', { ascending: false }).limit(12),
+  ]);
+  $('#carro-docs').innerHTML = (rd.data || []).length
+    ? rd.data.map((d) => `<tr><td>${esc(d.tipo)}</td><td>${fecha(d.fecha_vencimiento)}</td><td>${badge(d.semaforo, d.dias_restantes)}</td></tr>`).join('')
+    : '<tr><td colspan="3" class="vacio">Sin fechas de vencimiento.</td></tr>';
+  $('#carro-resumen').innerHTML = (rr.data || []).length
+    ? rr.data.map((m) => `<tr><td>${nombreMes(m.mes)}</td><td class="num">${pesos(m.producido)}</td><td class="num">${pesos(m.pago_conductor)}</td>
+        <td class="num">${pesos(m.gastos)}</td><td class="num"><strong>${pesos(m.neto)}</strong></td></tr>`).join('')
+    : '<tr><td colspan="5" class="vacio">Aún no hay ingresos ni gastos para este carro.</td></tr>';
+}
+
+$('#form-doc').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  const { error: err } = await db.from('documentos').insert({
+    vehiculo_id: carroAbierto.id, tipo: f.get('tipo'), fecha_vencimiento: f.get('fecha_vencimiento'),
+  });
+  if (err) { mensaje('#msg-doc', error(err), 'error'); return; }
+  ev.target.reset();
+  abrirCarro(carroAbierto.id);
+  mensaje('#msg-doc', 'Vencimiento actualizado.', 'bien');
+});
+
+async function abrirFormCarro(carro) {
+  const { data: empresas } = await db.from('empresas').select('id, nombre').order('nombre');
+  $('#sel-empresas').innerHTML = '<option value="">—</option>' + (empresas || []).map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('');
+  const form = $('#form-carro');
+  form.reset();
+  mensaje('#msg-carro', '');
+  $('#form-carro-titulo').textContent = carro ? 'Editar carro' : 'Nuevo carro';
+  ['id', 'numero_interno', 'placa', 'empresa_id', 'clase', 'marca', 'linea', 'modelo', 'serie', 'fecha_matricula']
+    .forEach((k) => (form.elements[k].value = carro?.[k] ?? ''));
+  $('#dlg-form-carro').showModal();
+}
+$('#btn-nuevo-carro').addEventListener('click', () => abrirFormCarro(null));
+$('#btn-editar-carro').addEventListener('click', () => { $('#dlg-carro').close(); abrirFormCarro(carroAbierto); });
+
+$('#form-carro').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  const datos = {
+    numero_interno: f.get('numero_interno').trim(),
+    placa: f.get('placa').trim().toUpperCase().replace(/\s/g, ''),
+    empresa_id: f.get('empresa_id') || null,
+    clase: f.get('clase') || null,
+    marca: f.get('marca').trim() || null,
+    linea: f.get('linea').trim() || null,
+    modelo: f.get('modelo') ? Number(f.get('modelo')) : null,
+    serie: f.get('serie').trim() || null,
+    fecha_matricula: f.get('fecha_matricula') || null,
+  };
+  const id = f.get('id');
+  const { error: err } = id
+    ? await db.from('vehiculos').update(datos).eq('id', id)
+    : await db.from('vehiculos').insert(datos);
+  if (err) { mensaje('#msg-carro', error(err), 'error'); return; }
+  $('#dlg-form-carro').close();
+  await cargarBase();
+  pintarFlota();
+});
+
+// =====================================================================
+// 8. REGISTRAR SEMANA
+// =====================================================================
+$('#semana-fecha').addEventListener('change', (ev) => {
+  if (!ev.target.value) return;
+  ev.target.value = lunesDe(ev.target.value);   // siempre se guarda con el lunes
+  pintarSemana();
+});
+
+async function pintarSemana() {
+  const input = $('#semana-fecha');
+  if (!input.value) input.value = lunesDe(hoyISO());
+  mensaje('#msg-semana', '');
+  const { data } = await db.from('ingresos_semanales').select('*').eq('semana', input.value);
+  const previo = Object.fromEntries((data || []).map((r) => [r.vehiculo_id, r]));
+  $('#t-semana').innerHTML = carros.filter((c) => c.estado !== 'retirado').map((c) => {
+    const r = previo[c.id] || {};
+    return `<tr data-id="${c.id}">
+      <td>${esc(c.numero_interno)}</td>
+      <td><input name="dias" type="number" min="0" max="7" inputmode="numeric" value="${r.dias_trabajados ?? ''}" style="width:60px"></td>
+      <td><input name="producido" type="number" min="0" inputmode="numeric" value="${r.producido ?? ''}"></td>
+      <td><input name="pago" type="number" min="0" inputmode="numeric" value="${r.pago_conductor ?? ''}"></td>
+      <td><input name="novedades" value="${esc(r.novedades)}" placeholder="Ej. se varó el martes"></td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="vacio">No hay carros activos.</td></tr>';
+}
+
+$('#btn-guardar-semana').addEventListener('click', async () => {
+  const semana = $('#semana-fecha').value;
+  const conductorDe = Object.fromEntries(actuales.map((a) => [a.vehiculo_id, a.conductor_id]));
+  const filas = [];
+  $$('#t-semana tr[data-id]').forEach((tr) => {
+    const v = (n) => tr.querySelector(`[name=${n}]`).value.trim();
+    if (!v('dias') && !v('producido') && !v('pago') && !v('novedades')) return;  // fila vacía: no se guarda
+    filas.push({
+      vehiculo_id: tr.dataset.id, semana, conductor_id: conductorDe[tr.dataset.id] || null,
+      dias_trabajados: Number(v('dias') || 0), producido: Number(v('producido') || 0),
+      pago_conductor: Number(v('pago') || 0), novedades: v('novedades') || null,
+    });
+  });
+  if (!filas.length) { mensaje('#msg-semana', 'No hay datos para guardar.', 'error'); return; }
+  mensaje('#msg-semana', 'Guardando…');
+  const { error: err } = await db.from('ingresos_semanales').upsert(filas, { onConflict: 'vehiculo_id,semana' });
+  if (err) { mensaje('#msg-semana', error(err), 'error'); return; }
+  mensaje('#msg-semana', `Semana guardada: ${filas.length} carros.`, 'bien');
+});
+
+// =====================================================================
+// 9. GASTOS
+// =====================================================================
+async function pintarGastos() {
+  const form = $('#form-gasto');
+  if (!form.elements.fecha.value) form.elements.fecha.value = hoyISO();
+  const { data } = await db.from('gastos').select('fecha, categoria, descripcion, valor, vehiculos(numero_interno)')
+    .order('fecha', { ascending: false }).limit(20);
+  $('#t-gastos').innerHTML = (data || []).length
+    ? data.map((g) => `<tr><td>${fecha(g.fecha)}</td><td>${esc(g.vehiculos?.numero_interno)}</td><td>${esc(g.categoria)}</td>
+        <td>${esc(g.descripcion) || '—'}</td><td class="num">${pesos(g.valor)}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="vacio">Aún no hay gastos.</td></tr>';
+}
+
+$('#form-gasto').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  const { error: err } = await db.from('gastos').insert({
+    vehiculo_id: f.get('vehiculo_id'), fecha: f.get('fecha'), categoria: f.get('categoria'),
+    valor: Number(f.get('valor')), descripcion: f.get('descripcion').trim() || null,
+    kilometraje: f.get('kilometraje') ? Number(f.get('kilometraje')) : null, proveedor: f.get('proveedor').trim() || null,
+  });
+  if (err) { mensaje('#msg-gasto', error(err), 'error'); return; }
+  const carro = ev.target.elements.vehiculo_id.value;
+  ev.target.reset();
+  ev.target.elements.vehiculo_id.value = carro;
+  mensaje('#msg-gasto', 'Gasto guardado.', 'bien');
+  pintarGastos();
+});
+
+// =====================================================================
+// 10. CONDUCTORES
+// =====================================================================
+async function pintarConductores() {
+  const form = $('#form-asignar');
+  if (!form.elements.fecha.value) form.elements.fecha.value = hoyISO();
+  const orden = (a, b) => String(a.numero_interno).localeCompare(String(b.numero_interno), 'es', { numeric: true });
+  $('#t-asignados').innerHTML = [...actuales].sort(orden).map((a) => `<tr><td>${esc(a.numero_interno)}</td>
+      <td><span class="placa">${esc(a.placa)}</span></td><td>${esc(a.conductor) || '—'}</td><td>${fecha(a.fecha_inicio)}</td></tr>`).join('')
+    || '<tr><td colspan="4" class="vacio">No hay carros.</td></tr>';
+  $('#t-conductores').innerHTML = conductores.length
+    ? conductores.map((k) => `<tr><td>${esc(k.nombre)}</td><td>${esc(k.cedula)}</td><td>${esc(k.telefono) || '—'}</td>
+        <td>${esc(k.categoria_licencia) || '—'}</td><td>${fecha(k.vence_licencia)}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="vacio">Aún no hay conductores.</td></tr>';
+}
+
+$('#form-conductor').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  const { error: err } = await db.from('conductores').insert({
+    nombre: f.get('nombre').trim(), cedula: f.get('cedula').trim(), telefono: f.get('telefono').trim() || null,
+    categoria_licencia: f.get('categoria_licencia').trim() || null, vence_licencia: f.get('vence_licencia') || null,
+  });
+  if (err) { mensaje('#msg-conductor', error(err), 'error'); return; }
+  ev.target.reset();
+  mensaje('#msg-conductor', 'Conductor guardado.', 'bien');
+  await cargarBase();
+  pintarConductores();
+});
+
+$('#form-asignar').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = new FormData(ev.target);
+  const { error: err } = await db.rpc('asignar_conductor', {
+    p_vehiculo: f.get('vehiculo'), p_conductor: f.get('conductor'), p_fecha: f.get('fecha'),
+  });
+  if (err) { mensaje('#msg-asignar', error(err), 'error'); return; }
+  mensaje('#msg-asignar', 'Conductor asignado. La asignación anterior del carro quedó cerrada.', 'bien');
+  await cargarBase();
+  pintarConductores();
+});
+
+iniciar();
+</script>
+</body>
+</html>
