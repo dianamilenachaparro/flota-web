@@ -244,6 +244,72 @@
     .t-semana td.num input { text-align: right; }
     .t-semana td { height: 56px; }
   }
+
+  /* ---- Líneas: calendario y vistas por día, semana y mes ---- */
+  .segm { display: inline-flex; gap: 4px; padding: 4px; background: var(--alto); border-radius: 10px; flex-wrap: wrap; }
+  .segm button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--sec); font-size: 14px; }
+  .segm button.activo { background: var(--panel); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .lin-nav { display: flex; align-items: center; gap: 8px; margin: 16px 0 12px; }
+  .lin-nav h2 { margin: 0; flex: 1; min-width: 0; text-align: center; }
+  .lin-nav .flecha { min-width: 40px; padding: 0; font-size: 18px; }
+  .campo .check { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 0; color: var(--ink); font-size: 14px; cursor: pointer; }
+  .check input { width: 18px; height: 18px; flex: none; margin: 0; }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--dim); font-size: 12px; margin-top: 12px; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 13px; line-height: 20px; white-space: nowrap;
+          background: var(--alto); color: var(--ink); border: 1px solid transparent; font-variant-numeric: tabular-nums; }
+  .chip b { font-weight: 600; margin-right: 4px; }
+  .chip.ch-otra { background: transparent; border-color: var(--borde); }
+  .chip.ch-no { background: transparent; color: var(--rust); border-color: currentColor; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .nota { display: block; color: var(--dim); font-size: 12px; line-height: 16px; margin-top: 2px; white-space: normal; }
+  .sin { color: var(--dim); }
+  [data-ir] { cursor: pointer; }
+  /* Calendario del mes */
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .cal-cab { font-size: 12px; color: var(--dim); text-align: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .cal-dia { min-height: 104px; padding: 6px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow: hidden; min-width: 0; }
+  .cal > :nth-child(7n) { border-right: 0; }
+  .cal-dia:hover { background: var(--alto); }
+  .cal-dia.fuera { opacity: .45; }
+  .cal-num { display: inline-block; min-width: 24px; font-size: 12px; line-height: 20px; font-weight: 600; text-align: center; border-radius: 10px; margin-bottom: 4px; }
+  .cal-dia.hoy .cal-num { background: var(--placa); color: #171717; }
+  .cal-ent { display: block; font-size: 12px; line-height: 18px; padding: 0 4px; margin-bottom: 2px; border-radius: 4px; background: var(--alto);
+             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid transparent; }
+  .cal-ent b { font-weight: 600; font-variant-numeric: tabular-nums; margin-right: 4px; }
+  .cal-ent.ch-otra { background: transparent; border-color: var(--borde); }
+  .cal-ent.ch-no { background: transparent; color: var(--rust); border-color: currentColor; }
+  .cal-mas { font-size: 11px; color: var(--dim); }
+  /* Matriz carros x días (semana y mes en pantallas anchas) */
+  .mz { display: grid; min-width: max-content; }
+  .mz > div { border-bottom: 1px solid var(--line); padding: 8px; min-width: 0; }
+  .mz .mz-cab { font-size: 12px; color: var(--dim); text-align: center; line-height: 16px; }
+  .mz .mz-cab b { display: block; color: var(--ink); font-size: 14px; line-height: 20px; }
+  .mz .mz-carro { position: sticky; left: 0; z-index: 1; background: var(--panel); border-right: 1px solid var(--line); display: flex; align-items: center; padding-left: 16px; }
+  .mz .mz-cab.mz-carro { justify-content: flex-start; }
+  .mz .mz-celda { display: flex; flex-direction: column; align-items: center; gap: 4px; justify-content: center; }
+  .mz .hoy { background: color-mix(in srgb, var(--placa) 14%, transparent); }
+  .mz .finde { background: color-mix(in srgb, var(--alto) 55%, transparent); }
+  /* Listas para celular */
+  .ld { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .ld:last-child { border-bottom: 0; }
+  .ld-tit { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 500; }
+  .ld-tit small { color: var(--dim); font-weight: 400; }
+  .ld-fila { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; align-items: start; padding: 4px 0; }
+  .ld-fila > span:first-child { color: var(--sec); font-size: 13px; line-height: 22px; }
+  .solo-angosto { display: none; }
+  @media (max-width: 719px) {
+    .solo-ancho { display: none; }
+    .solo-angosto { display: block; }
+    .segm { display: flex; }
+    .segm button { flex: 1; padding: 0 8px; }
+    .cal-dia { min-height: 72px; padding: 4px 2px; }
+    .cal-ent { font-size: 11px; line-height: 16px; padding: 0 2px; }
+    .cal:not(.solo) .cal-ent .txt { display: none; }
+    .cal:not(.solo) .cal-ent b { margin-right: 0; }
+    .t-lineas tr { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .t-lineas td[data-l]::before { display: none; }
+    .t-lineas td[data-l=Empresa] { color: var(--sec); font-size: 13px; }
+  }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   .oculto { display: none !important; }
 </style>
@@ -273,6 +339,7 @@
     <nav id="menu">
       <button data-vista="inicio" class="activo">Inicio</button>
       <button data-vista="dashboard">Dashboard</button>
+      <button data-vista="lineas">Líneas</button>
       <button data-vista="flota">Flota</button>
       <button data-vista="semana" class="solo-admin">Ingresos</button>
       <button data-vista="gasto" class="solo-admin">Gastos</button>
@@ -325,6 +392,38 @@
 
       <h2>Los gastos más grandes del periodo</h2>
       <div class="caja"><table class="t-gastos"><thead><tr><th>Fecha</th><th>Interno</th><th>Categoría</th><th>Descripción</th><th class="num">Valor</th></tr></thead><tbody id="d-top"></tbody></table></div>
+    </section>
+
+    <!-- Líneas de cada carro -->
+    <section id="v-lineas" class="oculto">
+      <h2 class="titulo">Líneas</h2>
+      <div class="segm" id="l-vistas" role="group" aria-label="Cómo ver las líneas">
+        <button type="button" data-v="calendario" class="activo">Calendario</button>
+        <button type="button" data-v="dia">Día</button>
+        <button type="button" data-v="semana">Semana</button>
+        <button type="button" data-v="mes">Mes</button>
+      </div>
+      <div class="filtros" style="margin-top:16px">
+        <div class="campo"><label for="l-fecha">Fecha</label><input type="date" id="l-fecha"></div>
+        <div class="campo"><label for="l-empresa">Empresa</label><select id="l-empresa"></select></div>
+        <div class="campo"><label for="l-carro">Carro</label><select id="l-carro"></select></div>
+        <div class="campo"><label class="check" for="l-todos"><input type="checkbox" id="l-todos"> Ver también carros sin línea</label></div>
+      </div>
+      <div class="lin-nav">
+        <button type="button" class="btn-ghost flecha" id="l-ant" aria-label="Anterior">‹</button>
+        <h2 id="l-titulo" aria-live="polite"></h2>
+        <button type="button" class="btn-ghost flecha" id="l-sig" aria-label="Siguiente">›</button>
+        <button type="button" class="btn-ghost" id="l-hoy">Hoy</button>
+      </div>
+      <div role="status" class="msg" id="msg-lineas"></div>
+      <div id="l-contenido"></div>
+      <div class="caja oculto" id="l-caja-dia"><table class="t-lineas"><thead><tr><th>Carro</th><th>Empresa</th><th>Línea</th></tr></thead><tbody id="t-lineas"></tbody></table></div>
+      <div class="leyenda">
+        <span><span class="chip">6:00 am</span> hora de salida</span>
+        <span><span class="chip ch-otra">Socorro</span> otra línea o novedad</span>
+        <span><span class="chip ch-no">No salió</span></span>
+        <span>Toca un día para verlo en detalle.</span>
+      </div>
     </section>
 
     <!-- Flota -->
@@ -686,7 +785,7 @@ async function cargarBase() {
 // =====================================================================
 // 5. NAVEGACIÓN
 // =====================================================================
-const vistas = { inicio: pintarInicio, dashboard: pintarDashboard, flota: pintarFlota, semana: pintarVistaIngresos, gasto: pintarGastos, conductores: pintarConductores };
+const vistas = { inicio: pintarInicio, dashboard: pintarDashboard, lineas: pintarLineas, flota: pintarFlota, semana: pintarVistaIngresos, gasto: pintarGastos, conductores: pintarConductores };
 
 function abrirMenu(abrir) {
   $('#cabecera').classList.toggle('abierto', abrir);
@@ -1387,6 +1486,230 @@ $('#form-asignar').addEventListener('submit', async (ev) => {
   pintarConductores();
   mensaje('#msg-asignado', `Interno ${interno} asignado a ${nombre}.${habiaOtro ? ' La asignación anterior del carro quedó cerrada.' : ''}`, 'bien');
 });
+
+// =====================================================================
+// 11. LÍNEAS: qué línea le tocó a cada carro (tabla rutas_diarias)
+//     Se escriben tal como vienen en la planilla: horas ("6:00 am")
+//     o palabras ("Socorro", "Cambio", "No salió"). Un carro puede
+//     tener dos líneas el mismo día.
+// =====================================================================
+const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const sumarDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoDe(d); };
+const finDeMes = (iso) => { const d = new Date(iso + 'T12:00:00'); return isoDe(new Date(d.getFullYear(), d.getMonth() + 1, 0, 12)); };
+const diaDeSemana = (iso) => (new Date(iso + 'T12:00:00').getDay() + 6) % 7;   // 0 = lunes
+const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const fechaLarga = (iso) => mayuscula(new Date(iso + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+const mesDe = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es-CO', { month: 'long' });
+
+let lineasVista = 'calendario';
+let lineasListo = false;
+let lineasTurno = 0;
+let ultimaLinea = null;    // fecha de la línea más reciente que hay en la base
+
+function tipoLinea(t) {
+  const s = String(t || '').trim().toLowerCase();
+  if (/^no\s*sal/.test(s)) return 'no';
+  if (/^\d{1,2}(:\d{2})?\s*(a\.?\s*m|p\.?\s*m|m)\b/.test(s) || /^\d{1,2}:\d{2}/.test(s)) return 'hora';
+  return 'otra';
+}
+function chipLinea(r, interno) {
+  const tipo = tipoLinea(r.linea);
+  return `<span class="chip ch-${tipo}"${r.notas ? ` title="${esc(r.notas)}"` : ''}>${interno ? `<b>${esc(interno)}</b>` : ''}${esc(r.linea)}</span>`;
+}
+
+function rangoLineas(vista, f) {
+  if (vista === 'dia') return [f, f];
+  if (vista === 'semana') { const l = lunesDe(f); return [l, sumarDias(l, 6)]; }
+  const ini = f.slice(0, 8) + '01', fin = finDeMes(f);
+  if (vista === 'mes') return [ini, fin];
+  return [lunesDe(ini), sumarDias(lunesDe(fin), 6)];   // calendario: semanas completas
+}
+
+function tituloLineas(vista, f) {
+  if (vista === 'dia') return fechaLarga(f);
+  if (vista === 'semana') {
+    const [a, b] = rangoLineas('semana', f);
+    const da = Number(a.slice(8)), db_ = Number(b.slice(8)), anio = b.slice(0, 4);
+    return a.slice(0, 7) === b.slice(0, 7)
+      ? `Semana del ${da} al ${db_} de ${mesDe(b)} de ${anio}`
+      : `Semana del ${da} de ${mesDe(a)} al ${db_} de ${mesDe(b)} de ${anio}`;
+  }
+  return mayuscula(nombreMes(f.slice(0, 8) + '01'));
+}
+
+function moverLineas(paso) {
+  const f = $('#l-fecha').value || hoyISO();
+  if (lineasVista === 'dia') $('#l-fecha').value = sumarDias(f, paso);
+  else if (lineasVista === 'semana') $('#l-fecha').value = sumarDias(f, 7 * paso);
+  else { const d = new Date(f + 'T12:00:00'); $('#l-fecha').value = isoDe(new Date(d.getFullYear(), d.getMonth() + paso, 1, 12)); }
+  pintarLineas();
+}
+
+function irAlDia(iso) {
+  $('#l-fecha').value = iso;
+  lineasVista = 'dia';
+  pintarLineas();
+}
+
+function prepararLineas() {
+  llenarEmpresas('#l-empresa');
+  llenarCarros('#l-empresa', '#l-carro');
+  $('#l-fecha').value = hoyISO();
+  $('#l-vistas').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-v]');
+    if (!b) return;
+    lineasVista = b.dataset.v;
+    pintarLineas();
+  });
+  $('#l-fecha').addEventListener('change', () => { if (!$('#l-fecha').value) $('#l-fecha').value = hoyISO(); pintarLineas(); });
+  $('#l-empresa').addEventListener('change', () => { llenarCarros('#l-empresa', '#l-carro'); pintarLineas(); });
+  ['#l-carro', '#l-todos'].forEach((s) => $(s).addEventListener('change', pintarLineas));
+  $('#l-ant').addEventListener('click', () => moverLineas(-1));
+  $('#l-sig').addEventListener('click', () => moverLineas(1));
+  $('#l-hoy').addEventListener('click', () => { $('#l-fecha').value = hoyISO(); pintarLineas(); });
+  const ir = (ev) => { const el = ev.target.closest('[data-ir]'); if (el) { ev.preventDefault(); irAlDia(el.dataset.ir); } };
+  $('#l-contenido').addEventListener('click', ir);
+  $('#msg-lineas').addEventListener('click', ir);
+  $('#l-contenido').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ir(ev); } });
+  lineasListo = true;
+}
+
+async function leerLineas(desde, hasta) {
+  const filas = [];
+  for (let i = 0; ; i += 1000) {
+    const { data, error: err } = await db.from('rutas_diarias').select('id, fecha, vehiculo_id, linea, notas, creado_en')
+      .gte('fecha', desde).lte('fecha', hasta)
+      .order('fecha', { ascending: true }).order('creado_en', { ascending: true }).range(i, i + 999);
+    if (err) throw err;
+    filas.push(...data);
+    if (data.length < 1000) return filas;
+  }
+}
+
+async function pintarLineas() {
+  if (!lineasListo) prepararLineas();
+  const turno = ++lineasTurno;
+  const vista = lineasVista;
+  const f = $('#l-fecha').value || hoyISO();
+  const emp = $('#l-empresa').value, carroSel = $('#l-carro').value, todos = $('#l-todos').checked;
+  const [desde, hasta] = rangoLineas(vista, f);
+  $$('#l-vistas [data-v]').forEach((b) => { b.classList.toggle('activo', b.dataset.v === vista); b.setAttribute('aria-pressed', b.dataset.v === vista); });
+  $('#l-titulo').textContent = tituloLineas(vista, f);
+  $('#l-todos').closest('.campo').classList.toggle('oculto', vista === 'calendario' || !!carroSel);
+  mensaje('#msg-lineas', 'Cargando…');
+
+  let filas;
+  try {
+    const pedidos = [leerLineas(desde, hasta)];
+    if (ultimaLinea === null) pedidos.push(db.from('rutas_diarias').select('fecha').order('fecha', { ascending: false }).limit(1));
+    const [lineas, ultima] = await Promise.all(pedidos);
+    filas = lineas;
+    if (ultima) ultimaLinea = ultima.data?.[0]?.fecha || '';
+  } catch (e) {
+    if (turno === lineasTurno) { mensaje('#msg-lineas', 'No se pudieron leer las líneas: ' + error(e), 'error'); $('#l-contenido').innerHTML = ''; $('#l-caja-dia').classList.add('oculto'); }
+    return;
+  }
+  if (turno !== lineasTurno) return;
+
+  filas = filtrarPorCarro(filas, emp, carroSel);
+  const carroDe = Object.fromEntries(carros.map((c) => [c.id, c]));
+  // Para semana y mes cuentan solo los días de ese periodo (el calendario muestra también días vecinos)
+  const delPeriodo = vista === 'calendario' ? filas.filter((r) => r.fecha.slice(0, 7) === f.slice(0, 7)) : filas;
+  const conLineas = new Set(delPeriodo.map((r) => r.vehiculo_id));
+  const lista = carros.filter((c) => {
+    if (carroSel) return c.id === carroSel;
+    if (emp && c.empresa_id !== emp) return false;
+    return conLineas.has(c.id) || (todos && c.estado !== 'retirado');
+  });
+  const porDiaCarro = {};   // 'fecha|vehiculo' -> [líneas]
+  const porDia = {};
+  filas.forEach((r) => {
+    (porDiaCarro[r.fecha + '|' + r.vehiculo_id] ||= []).push(r);
+    (porDia[r.fecha] ||= []).push(r);
+  });
+
+  // Resumen y aviso cuando no hay nada
+  const noSalio = delPeriodo.filter((r) => tipoLinea(r.linea) === 'no').length;
+  const periodo = { dia: 'este día', semana: 'esta semana', mes: 'este mes', calendario: 'este mes' }[vista];
+  if (delPeriodo.length) {
+    const n = delPeriodo.length, k = conLineas.size;
+    mensaje('#msg-lineas', `${n} línea${n === 1 ? '' : 's'} de ${k} carro${k === 1 ? '' : 's'} ${periodo}` +
+      (noSalio ? ` · ${noSalio} ${noSalio === 1 ? 'vez' : 'veces'} "No salió"` : ''));
+  } else {
+    $('#msg-lineas').className = 'msg';
+    $('#msg-lineas').innerHTML = `No hay líneas registradas ${periodo}${emp || carroSel ? ' con estos filtros' : ''}.` +
+      (ultimaLinea ? ` La más reciente es del <a href="#" data-ir="${ultimaLinea}">${fecha(ultimaLinea)}</a>.` : '');
+  }
+
+  const dias = [];
+  for (let d = desde; d <= hasta; d = sumarDias(d, 1)) dias.push(d);
+  const hoy = hoyISO();
+  const caja = $('#l-caja-dia'), cont = $('#l-contenido');
+  caja.classList.toggle('oculto', vista !== 'dia');
+  if (vista === 'dia') {
+    cont.innerHTML = '';
+    $('#t-lineas').innerHTML = lista.length
+      ? lista.map((c) => {
+          const ls = porDiaCarro[f + '|' + c.id] || [];
+          const notas = ls.filter((r) => r.notas).map((r) => `<span class="nota">${esc(r.notas)}</span>`).join('');
+          return `<tr><td>${idCarro(c)}</td><td>${esc(c.empresas?.nombre) || '—'}</td>
+            <td>${ls.length ? `<div class="chips">${ls.map((r) => chipLinea(r)).join('')}</div>${notas}` : '<span class="sin">Sin línea registrada</span>'}</td></tr>`;
+        }).join('')
+      : `<tr><td colspan="3" class="vacio">${delPeriodo.length ? 'Ningún carro con estos filtros.' : 'Nadie tiene línea registrada este día.'}</td></tr>`;
+    return;
+  }
+
+  if (vista === 'calendario') {
+    const solo = !!carroSel;
+    const MAX = 4;
+    cont.innerHTML = `<div class="caja"><div class="cal${solo ? ' solo' : ''}">` +
+      DIAS_CORTOS.map((d) => `<div class="cal-cab">${d}</div>`).join('') +
+      dias.map((d) => {
+        const ls = (porDia[d] || []).slice().sort((a, b) =>
+          String(carroDe[a.vehiculo_id]?.numero_interno).localeCompare(String(carroDe[b.vehiculo_id]?.numero_interno), 'es', { numeric: true }));
+        const ent = ls.slice(0, MAX).map((r) => `<span class="cal-ent ch-${tipoLinea(r.linea)}" title="${esc(carroDe[r.vehiculo_id]?.numero_interno)}: ${esc(r.linea)}">` +
+          (solo ? '' : `<b>${esc(carroDe[r.vehiculo_id]?.numero_interno)}</b>`) + `<span class="txt">${esc(r.linea)}</span></span>`).join('');
+        const mas = ls.length > MAX ? `<span class="cal-mas">+${ls.length - MAX} más</span>` : '';
+        const clases = ['cal-dia', d.slice(0, 7) !== f.slice(0, 7) ? 'fuera' : '', d === hoy ? 'hoy' : ''].join(' ');
+        return `<div class="${clases}" data-ir="${d}" tabindex="0" role="button" aria-label="${fechaLarga(d)}: ${ls.length} línea${ls.length === 1 ? '' : 's'}">
+          <span class="cal-num">${Number(d.slice(8))}</span>${ent}${mas}</div>`;
+      }).join('') + '</div></div>';
+    return;
+  }
+
+  // Semana y mes: en pantalla ancha una matriz carros x días; en celular, listas
+  if (!lista.length) { cont.innerHTML = `<div class="caja"><div class="vacio">${delPeriodo.length ? 'Ningún carro con estos filtros.' : 'Sin líneas en este periodo.'}</div></div>`; return; }
+  const anchoCol = vista === 'semana' ? 'minmax(96px, 1fr)' : 'minmax(64px, 1fr)';
+  const matriz = `<div class="caja solo-ancho"><div class="mz" style="grid-template-columns: 148px repeat(${dias.length}, ${anchoCol})">
+    <div class="mz-cab mz-carro">Carro</div>` +
+    dias.map((d) => `<div class="mz-cab${d === hoy ? ' hoy' : ''}${diaDeSemana(d) === 6 ? ' finde' : ''}" data-ir="${d}" tabindex="0" role="button" aria-label="Ver el ${fechaLarga(d)}">${DIAS_CORTOS[diaDeSemana(d)]}<b>${Number(d.slice(8))}</b></div>`).join('') +
+    lista.map((c) => `<div class="mz-carro">${idCarro(c)}</div>` + dias.map((d) => {
+      const ls = porDiaCarro[d + '|' + c.id] || [];
+      return `<div class="mz-celda${d === hoy ? ' hoy' : ''}${diaDeSemana(d) === 6 ? ' finde' : ''}">${ls.map((r) => chipLinea(r)).join('')}</div>`;
+    }).join('')).join('') + '</div></div>';
+
+  const enLista = new Set(lista.map((c) => c.id));
+  let listas;
+  if (vista === 'semana') {
+    // Celular: un bloque por día con la línea de cada carro
+    listas = dias.map((d) => {
+      const ls = (porDia[d] || []).filter((r) => enLista.has(r.vehiculo_id)).sort((a, b) =>
+        String(carroDe[a.vehiculo_id]?.numero_interno).localeCompare(String(carroDe[b.vehiculo_id]?.numero_interno), 'es', { numeric: true }));
+      return `<div class="ld" data-ir="${d}" tabindex="0" role="button"><div class="ld-tit">${fechaLarga(d).replace(/ de \d{4}$/, '')}${d === hoy ? ' <small>hoy</small>' : ''}</div>` +
+        (ls.length ? `<div class="chips">${ls.map((r) => chipLinea(r, carroDe[r.vehiculo_id]?.numero_interno)).join('')}</div>` : '<span class="sin">Sin líneas</span>') + '</div>';
+    }).join('');
+  } else {
+    // Celular: un bloque por carro con sus días del mes
+    listas = lista.map((c) => {
+      const conDia = dias.filter((d) => porDiaCarro[d + '|' + c.id]);
+      return `<div class="ld"><div class="ld-tit">${idCarro(c)}<small>${conDia.length} día${conDia.length === 1 ? '' : 's'} con línea</small></div>` +
+        (conDia.length ? conDia.map((d) => `<div class="ld-fila" data-ir="${d}" tabindex="0" role="button"><span>${DIAS_CORTOS[diaDeSemana(d)]} ${Number(d.slice(8))}</span>` +
+          `<div class="chips">${porDiaCarro[d + '|' + c.id].map((r) => chipLinea(r)).join('')}</div></div>`).join('')
+          : '<span class="sin">Sin líneas este mes</span>') + '</div>';
+    }).join('');
+  }
+  cont.innerHTML = matriz + `<div class="caja solo-angosto">${listas}</div>`;
+}
 
 iniciar();
 </script>
