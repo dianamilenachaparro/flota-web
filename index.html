@@ -86,6 +86,8 @@
   .col .barra-v span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--ink);
                        white-space: nowrap; padding-bottom: 3px; font-variant-numeric: tabular-nums; }
   .col .mes { font-size: 12px; color: var(--dim); padding: 6px 0 10px; border-top: 1px solid var(--line); width: 100%; text-align: center; }
+  td.texto-largo { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+  tr.totales td { font-weight: 600; background: var(--bg); }
   #login { max-width: 380px; margin: 60px auto; }
   .oculto { display: none !important; }
 </style>
@@ -185,6 +187,23 @@
       </table></div>
       <div class="msg" id="msg-semana"></div>
       <button class="btn" id="btn-guardar-semana">Guardar semana</button>
+
+      <h2 style="margin-top:28px">Ingresos registrados</h2>
+      <div class="filtros">
+        <div class="campo"><label>Ver</label>
+          <select id="i-ver"><option value="semana">Cada semana</option><option value="carro">Total por carro</option><option value="mes">Total por mes</option></select></div>
+        <div class="campo"><label>Desde</label><input type="date" id="i-desde"></div>
+        <div class="campo"><label>Hasta</label><input type="date" id="i-hasta"></div>
+        <div class="campo"><label>Empresa</label><select id="i-empresa"></select></div>
+        <div class="campo"><label>Carro</label><select id="i-carro"></select></div>
+        <div class="campo" style="align-self:end"><button type="button" class="btn-ghost" id="i-limpiar" style="width:100%">Quitar filtros</button></div>
+      </div>
+      <div class="cifras" id="i-cifras"></div>
+      <div class="msg" id="msg-ingresos"></div>
+      <div class="caja"><table>
+        <thead id="i-cabeza"></thead>
+        <tbody id="t-ingresos"></tbody>
+      </table></div>
     </section>
 
     <!-- Registrar gasto -->
@@ -213,7 +232,15 @@
         <div class="msg" id="msg-gasto"></div>
         <button class="btn" type="submit">Guardar gasto</button>
       </form>
-      <h2>Últimos gastos</h2>
+      <h2>Gastos registrados</h2>
+      <div class="filtros">
+        <div class="campo"><label>Desde</label><input type="date" id="g-desde"></div>
+        <div class="campo"><label>Hasta</label><input type="date" id="g-hasta"></div>
+        <div class="campo"><label>Empresa</label><select id="g-empresa"></select></div>
+        <div class="campo"><label>Carro</label><select id="g-carro"></select></div>
+        <div class="campo" style="align-self:end"><button type="button" class="btn-ghost" id="g-limpiar" style="width:100%">Quitar filtros</button></div>
+      </div>
+      <div class="msg" id="msg-lista-gastos"></div>
       <div class="caja"><table><thead><tr><th>Fecha</th><th>Interno</th><th>Categoría</th><th>Descripción</th><th class="num">Valor</th></tr></thead><tbody id="t-gastos"></tbody></table></div>
     </section>
 
@@ -502,11 +529,35 @@ function rangoPeriodo(p) {
   return ['', ''];   // todo
 }
 
-function prepararFiltrosDashboard() {
+// Listas de empresas y carros para los filtros (las usan el Dashboard y Gastos)
+function llenarEmpresas(selEmpresa) {
   const empresas = {};
   carros.forEach((c) => { if (c.empresa_id) empresas[c.empresa_id] = c.empresas?.nombre || 'Sin nombre'; });
-  $('#d-empresa').innerHTML = '<option value="">Todas</option>' + Object.entries(empresas)
+  const antes = $(selEmpresa).value;
+  $(selEmpresa).innerHTML = '<option value="">Todas</option>' + Object.entries(empresas)
     .sort((a, b) => a[1].localeCompare(b[1], 'es')).map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('');
+  if (empresas[antes]) $(selEmpresa).value = antes;
+}
+function llenarCarros(selEmpresa, selCarro) {
+  const emp = $(selEmpresa).value;
+  const antes = $(selCarro).value;
+  const lista = carros.filter((c) => !emp || c.empresa_id === emp);
+  $(selCarro).innerHTML = '<option value="">Todos</option>' +
+    lista.map((c) => `<option value="${c.id}">${esc(c.numero_interno)} · ${esc(c.placa)}</option>`).join('');
+  if (lista.some((c) => c.id === antes)) $(selCarro).value = antes;
+}
+// Deja solo los gastos del carro o de la empresa elegidos
+function filtrarPorCarro(filas, emp, carroSel) {
+  const carroDe = Object.fromEntries(carros.map((c) => [c.id, c]));
+  return filas.filter((g) => {
+    if (carroSel) return g.vehiculo_id === carroSel;
+    if (emp) return carroDe[g.vehiculo_id]?.empresa_id === emp;
+    return true;
+  });
+}
+
+function prepararFiltrosDashboard() {
+  llenarEmpresas('#d-empresa');
   llenarCarrosDashboard();
   const [d, h] = rangoPeriodo($('#d-periodo').value);
   $('#d-desde').value = d; $('#d-hasta').value = h;
@@ -531,14 +582,7 @@ function prepararFiltrosDashboard() {
   dashListo = true;
 }
 
-function llenarCarrosDashboard() {
-  const emp = $('#d-empresa').value;
-  const antes = $('#d-carro').value;
-  const lista = carros.filter((c) => !emp || c.empresa_id === emp);
-  $('#d-carro').innerHTML = '<option value="">Todos</option>' +
-    lista.map((c) => `<option value="${c.id}">${esc(c.numero_interno)} · ${esc(c.placa)}</option>`).join('');
-  if (lista.some((c) => c.id === antes)) $('#d-carro').value = antes;
-}
+function llenarCarrosDashboard() { llenarCarros('#d-empresa', '#d-carro'); }
 
 async function leerGastos(desde, hasta) {
   const filas = [];
@@ -582,12 +626,7 @@ async function pintarDashboard() {
   if (turno !== dashTurno) return;
 
   const carroDe = Object.fromEntries(carros.map((c) => [c.id, c]));
-  filas = filas.filter((g) => {
-    const c = carroDe[g.vehiculo_id];
-    if (carroSel) return g.vehiculo_id === carroSel;
-    if (emp) return c && c.empresa_id === emp;
-    return true;
-  });
+  filas = filtrarPorCarro(filas, emp, carroSel);
 
   // --- Sumas ---
   const total = filas.reduce((t, g) => t + Number(g.valor), 0);
@@ -761,6 +800,8 @@ $('#semana-fecha').addEventListener('change', (ev) => {
 });
 
 async function pintarSemana() {
+  if (!filtrosIngresosListos) prepararFiltrosIngresos();
+  pintarIngresos();
   const input = $('#semana-fecha');
   if (!input.value) input.value = lunesDe(hoyISO());
   mensaje('#msg-semana', '');
@@ -795,20 +836,157 @@ $('#btn-guardar-semana').addEventListener('click', async () => {
   const { error: err } = await db.from('ingresos_semanales').upsert(filas, { onConflict: 'vehiculo_id,semana' });
   if (err) { mensaje('#msg-semana', error(err), 'error'); return; }
   mensaje('#msg-semana', `Semana guardada: ${filas.length} carros.`, 'bien');
+  pintarIngresos();
 });
+
+// ---- Tabla de ingresos registrados, con filtros ----
+let filtrosIngresosListos = false;
+let ingresosTurno = 0;
+
+function prepararFiltrosIngresos() {
+  llenarEmpresas('#i-empresa');
+  llenarCarros('#i-empresa', '#i-carro');
+  ['#i-ver', '#i-desde', '#i-hasta', '#i-carro'].forEach((s) => $(s).addEventListener('change', pintarIngresos));
+  $('#i-empresa').addEventListener('change', () => { llenarCarros('#i-empresa', '#i-carro'); pintarIngresos(); });
+  $('#i-limpiar').addEventListener('click', () => {
+    ['#i-desde', '#i-hasta', '#i-empresa'].forEach((s) => ($(s).value = ''));
+    llenarCarros('#i-empresa', '#i-carro');
+    $('#i-carro').value = '';
+    pintarIngresos();
+  });
+  filtrosIngresosListos = true;
+}
+
+async function leerIngresos(desde, hasta) {
+  const filas = [];
+  for (let i = 0; ; i += 1000) {
+    let q = db.from('ingresos_semanales').select('id, semana, vehiculo_id, dias_trabajados, producido, pago_conductor, novedades')
+      .order('semana', { ascending: false }).order('id').range(i, i + 999);
+    if (desde) q = q.gte('semana', desde);
+    if (hasta) q = q.lte('semana', hasta);
+    const { data, error: err } = await q;
+    if (err) throw err;
+    filas.push(...data);
+    if (data.length < 1000) return filas;
+  }
+}
+
+async function pintarIngresos() {
+  const turno = ++ingresosTurno;
+  const desde = $('#i-desde').value, hasta = $('#i-hasta').value, ver = $('#i-ver').value;
+  mensaje('#msg-ingresos', '');
+  if (desde && hasta && desde > hasta) { mensaje('#msg-ingresos', 'La fecha "Desde" es posterior a "Hasta".', 'error'); return; }
+  let filas;
+  // Una semana entra si alguno de sus días cae en el rango (por eso "Desde" se lleva al lunes de su semana)
+  try { filas = await leerIngresos(desde ? lunesDe(desde) : '', hasta); }
+  catch (e) { if (turno === ingresosTurno) mensaje('#msg-ingresos', 'No se pudieron leer los ingresos: ' + error(e), 'error'); return; }
+  if (turno !== ingresosTurno) return;
+
+  filas = filtrarPorCarro(filas, $('#i-empresa').value, $('#i-carro').value);
+  const carroDe = Object.fromEntries(carros.map((c) => [c.id, c]));
+  const n = (v) => Number(v || 0);
+  const suma = (lista, k) => lista.reduce((t, f) => t + n(f[k]), 0);
+  const tot = { dias: suma(filas, 'dias_trabajados'), prod: suma(filas, 'producido'), pago: suma(filas, 'pago_conductor') };
+  const hayFiltro = desde || hasta || $('#i-empresa').value || $('#i-carro').value;
+
+  $('#i-cifras').innerHTML = `
+    <div class="cifra"><div class="num">${pesos(tot.prod)}</div><div class="lbl">Producido</div></div>
+    <div class="cifra"><div class="num">${pesos(tot.pago)}</div><div class="lbl">Pago a conductores</div></div>
+    <div class="cifra"><div class="num">${pesos(tot.prod - tot.pago)}</div><div class="lbl">Neto (producido menos conductor)</div></div>
+    <div class="cifra"><div class="num">${tot.dias}</div><div class="lbl">Días trabajados · ${filas.length} registro${filas.length === 1 ? '' : 's'}</div></div>`;
+
+  const vacio = (cols) => `<tr><td colspan="${cols}" class="vacio">${hayFiltro ? 'No hay ingresos con estos filtros.' : 'Aún no hay ingresos registrados.'}</td></tr>`;
+  const cifrasFila = (d, p, c) => `<td class="num">${d}</td><td class="num">${pesos(p)}</td><td class="num">${pesos(c)}</td><td class="num"><strong>${pesos(p - c)}</strong></td>`;
+
+  if (ver === 'semana') {
+    $('#i-cabeza').innerHTML = '<tr><th>Semana</th><th>Interno</th><th>Empresa</th><th class="num">Días</th><th class="num">Producido</th><th class="num">Conductor</th><th class="num">Neto</th><th>Novedades</th></tr>';
+    const orden = (a, b) => b.semana.localeCompare(a.semana) ||
+      String(carroDe[a.vehiculo_id]?.numero_interno).localeCompare(String(carroDe[b.vehiculo_id]?.numero_interno), 'es', { numeric: true });
+    $('#t-ingresos').innerHTML = filas.length
+      ? [...filas].sort(orden).map((f) => {
+          const c = carroDe[f.vehiculo_id] || {};
+          return `<tr><td>${fecha(f.semana)}</td><td>${esc(c.numero_interno)}</td><td>${esc(c.empresas?.nombre) || '—'}</td>
+            ${cifrasFila(n(f.dias_trabajados), n(f.producido), n(f.pago_conductor))}
+            <td class="texto-largo" title="${esc(f.novedades)}">${esc(f.novedades) || '—'}</td></tr>`;
+        }).join('') + `<tr class="totales"><td colspan="3">Total</td>${cifrasFila(tot.dias, tot.prod, tot.pago)}<td></td></tr>`
+      : vacio(8);
+    return;
+  }
+
+  // Totales agrupados por carro o por mes
+  const grupos = {};
+  filas.forEach((f) => {
+    const k = ver === 'carro' ? f.vehiculo_id : f.semana.slice(0, 7);
+    const g = (grupos[k] = grupos[k] || { semanas: 0, dias: 0, prod: 0, pago: 0 });
+    g.semanas++; g.dias += n(f.dias_trabajados); g.prod += n(f.producido); g.pago += n(f.pago_conductor);
+  });
+  const cabeza = ver === 'carro' ? '<th>Interno</th><th>Empresa</th>' : '<th colspan="2">Mes</th>';
+  $('#i-cabeza').innerHTML = `<tr>${cabeza}<th class="num">Semanas</th><th class="num">Días</th><th class="num">Producido</th><th class="num">Conductor</th><th class="num">Neto</th></tr>`;
+  const claves = Object.keys(grupos).sort(ver === 'carro'
+    ? (a, b) => grupos[b].prod - grupos[b].pago - (grupos[a].prod - grupos[a].pago)
+    : (a, b) => b.localeCompare(a));
+  $('#t-ingresos').innerHTML = claves.length
+    ? claves.map((k) => {
+        const g = grupos[k], c = carroDe[k] || {};
+        const nombre = ver === 'carro' ? `<td>${esc(c.numero_interno)}</td><td>${esc(c.empresas?.nombre) || '—'}</td>`
+                                       : `<td colspan="2">${nombreMes(k + '-01')}</td>`;
+        return `<tr>${nombre}<td class="num">${g.semanas}</td>${cifrasFila(g.dias, g.prod, g.pago)}</tr>`;
+      }).join('') + `<tr class="totales"><td colspan="2">Total</td><td class="num">${filas.length}</td>${cifrasFila(tot.dias, tot.prod, tot.pago)}</tr>`
+    : vacio(7);
+}
 
 // =====================================================================
 // 9. GASTOS
 // =====================================================================
+let filtrosGastosListos = false;
+let gastosTurno = 0;
+const MAX_FILAS_GASTOS = 200;
+
+function prepararFiltrosGastos() {
+  llenarEmpresas('#g-empresa');
+  llenarCarros('#g-empresa', '#g-carro');
+  ['#g-desde', '#g-hasta', '#g-carro'].forEach((s) => $(s).addEventListener('change', pintarListaGastos));
+  $('#g-empresa').addEventListener('change', () => { llenarCarros('#g-empresa', '#g-carro'); pintarListaGastos(); });
+  $('#g-limpiar').addEventListener('click', () => {
+    ['#g-desde', '#g-hasta', '#g-empresa'].forEach((s) => ($(s).value = ''));
+    llenarCarros('#g-empresa', '#g-carro');
+    $('#g-carro').value = '';
+    pintarListaGastos();
+  });
+  filtrosGastosListos = true;
+}
+
 async function pintarGastos() {
   const form = $('#form-gasto');
   if (!form.elements.fecha.value) form.elements.fecha.value = hoyISO();
-  const { data } = await db.from('gastos').select('fecha, categoria, descripcion, valor, vehiculos(numero_interno)')
-    .order('fecha', { ascending: false }).limit(20);
-  $('#t-gastos').innerHTML = (data || []).length
-    ? data.map((g) => `<tr><td>${fecha(g.fecha)}</td><td>${esc(g.vehiculos?.numero_interno)}</td><td>${esc(g.categoria)}</td>
-        <td>${esc(g.descripcion) || '—'}</td><td class="num">${pesos(g.valor)}</td></tr>`).join('')
-    : '<tr><td colspan="5" class="vacio">Aún no hay gastos.</td></tr>';
+  if (!filtrosGastosListos) prepararFiltrosGastos();
+  await pintarListaGastos();
+}
+
+async function pintarListaGastos() {
+  const turno = ++gastosTurno;
+  const desde = $('#g-desde').value, hasta = $('#g-hasta').value;
+  if (desde && hasta && desde > hasta) { mensaje('#msg-lista-gastos', 'La fecha "Desde" es posterior a "Hasta".', 'error'); return; }
+  let filas;
+  try { filas = await leerGastos(desde, hasta); }
+  catch (e) { if (turno === gastosTurno) mensaje('#msg-lista-gastos', 'No se pudieron leer los gastos: ' + error(e), 'error'); return; }
+  if (turno !== gastosTurno) return;
+
+  filas = filtrarPorCarro(filas, $('#g-empresa').value, $('#g-carro').value)
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const total = filas.reduce((t, g) => t + Number(g.valor), 0);
+  const hayFiltro = desde || hasta || $('#g-empresa').value || $('#g-carro').value;
+  mensaje('#msg-lista-gastos', filas.length
+    ? `${filas.length} gasto${filas.length === 1 ? '' : 's'}${hayFiltro ? ' con estos filtros' : ' en total'} · suman ${pesos(total)}` +
+      (filas.length > MAX_FILAS_GASTOS ? ` · se muestran los ${MAX_FILAS_GASTOS} más recientes` : '')
+    : '');
+
+  const carroDe = Object.fromEntries(carros.map((c) => [c.id, c]));
+  $('#t-gastos').innerHTML = filas.length
+    ? filas.slice(0, MAX_FILAS_GASTOS).map((g) => `<tr><td>${fecha(g.fecha)}</td><td>${esc(carroDe[g.vehiculo_id]?.numero_interno)}</td>
+        <td>${esc(NOMBRE_CATEGORIA[g.categoria] || g.categoria)}</td><td>${esc(g.descripcion) || '—'}</td>
+        <td class="num">${pesos(g.valor)}</td></tr>`).join('')
+    : `<tr><td colspan="5" class="vacio">${hayFiltro ? 'No hay gastos con estos filtros.' : 'Aún no hay gastos.'}</td></tr>`;
 }
 
 $('#form-gasto').addEventListener('submit', async (ev) => {
@@ -824,7 +1002,7 @@ $('#form-gasto').addEventListener('submit', async (ev) => {
   ev.target.reset();
   ev.target.elements.vehiculo_id.value = carro;
   mensaje('#msg-gasto', 'Gasto guardado.', 'bien');
-  pintarGastos();
+  pintarListaGastos();
 });
 
 // =====================================================================
