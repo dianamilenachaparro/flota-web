@@ -6,89 +6,245 @@
 <title>Flota</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
+  /* Espacios en múltiplos de 4. El amarillo es para la placa, la selección y el dato principal;
+     las alertas tienen sus propios colores (ok, warn, bad). */
   :root {
-    --bg: #EDEFF2; --panel: #FFFFFF; --line: #D7DBE1; --ink: #1B2029; --dim: #5E6774;
-    --amber: #B97410; --amber-btn: #E8A33D; --teal: #2E7A65; --rust: #A8432C;
-    --placa: #F2C230;
+    color-scheme: light dark;
+    --bg: #F7F7F6; --panel: #FFFFFF; --alto: #EFEFED; --line: rgba(23,23,23,.1); --borde: rgba(23,23,23,.2);
+    --ink: #191918; --sec: #50504D; --dim: #6C6C68;
+    --placa: #F2C230; --barra: #C3C3BF;
+    --teal: #1F7048; --amber: #A34A08; --rust: #BC2B2B;
+    --curva: cubic-bezier(.22,1,.36,1);
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #12161C; --panel: #1A1F27; --line: #2A303B; --ink: #E7E4DA; --dim: #8B93A1;
-            --amber: #E8A33D; --teal: #4E9C86; --rust: #D0664B; }
+    :root { --bg: #141415; --panel: #1B1B1D; --alto: #27272A; --line: rgba(237,237,237,.09); --borde: rgba(237,237,237,.18);
+            --ink: #EDEDED; --sec: #B0B0B4; --dim: #929298; --barra: #515156;
+            --teal: #62C292; --amber: #F59A56; --rust: #F27C78; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
-  header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 16px; }
-  header .fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  header h1 { margin: 0; font-size: 22px; }
-  header small { color: var(--dim); }
-  nav { display: flex; gap: 6px; overflow-x: auto; margin-top: 10px; }
-  nav button { flex: none; background: transparent; border: 1px solid var(--line); color: var(--ink); padding: 7px 12px; border-radius: 100px; font-size: 14px; }
-  nav button.activo { background: var(--amber-btn); border-color: var(--amber-btn); color: #1A1206; font-weight: 600; }
-  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 14px/20px system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  h1, h2, h3 { font-weight: 600; margin: 0; }
+  h2 { font-size: 16px; line-height: 24px; margin: 32px 0 12px; }
+  h2 small { color: var(--dim); font-weight: 400; font-size: 13px; }
+  h2.titulo { font-size: 24px; line-height: 32px; margin: 0 0 20px; }
+  .barra h2 { margin: 0; }
+  .caja + .barra { margin-top: 48px; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* ---- Menú: barra superior en pantallas pequeñas, lateral en grandes ---- */
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line);
+           display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 16px; }
+  header h1 { font-size: 18px; line-height: 24px; }
+  #btn-menu { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 8px;
+              background: var(--panel); border: 1px solid var(--borde); color: var(--ink); font-size: 14px; font-weight: 500; }
+  #btn-menu svg { width: 16px; height: 16px; color: var(--dim); }
+  #panel-menu { display: none; position: absolute; top: 100%; left: 0; right: 0; padding: 8px 16px 16px;
+                background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+  header.abierto #panel-menu { display: block; }
+  nav { display: grid; gap: 4px; }
+  nav button { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; text-align: left; border: 0; border-radius: 8px;
+               background: transparent; color: var(--sec); font-size: 15px; transition: background-color .15s var(--curva), color .15s var(--curva); }
+  nav button::before { content: ''; width: 4px; height: 16px; border-radius: 2px; background: transparent; }
+  nav button:hover { background: var(--alto); color: var(--ink); }
+  nav button.activo { background: var(--alto); color: var(--ink); font-weight: 500; }
+  nav button.activo::before { background: var(--placa); }
+  .cuenta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 12px 0 0 12px; border-top: 1px solid var(--line); }
+  .cuenta small { color: var(--dim); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+  main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 64px; }
+  @media (min-width: 1080px) {
+    #app { display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+    header { height: 100vh; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 24px 12px 16px;
+             border-bottom: 0; border-right: 1px solid var(--line); }
+    header h1 { padding: 0 12px; margin-bottom: 20px; }
+    #btn-menu { display: none; }
+    #panel-menu, header.abierto #panel-menu { display: flex; flex-direction: column; flex: 1; position: static; padding: 0; border: 0; box-shadow: none; background: none; }
+    nav button { height: 36px; font-size: 14px; }
+    .cuenta { margin-top: auto; }
+    main { width: 100%; padding: 24px 32px 64px; }
+  }
+
+  /* ---- Botones ---- */
   button { font-family: inherit; cursor: pointer; }
-  .btn { background: var(--amber-btn); color: #1A1206; border: none; padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 14px; }
-  .btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); padding: 8px 14px; border-radius: 8px; font-size: 14px; }
-  .btn-link { background: none; border: none; color: var(--dim); font-size: 13px; padding: 4px 6px; }
-  .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
-  .cifra { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
-  .cifra .num { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .cifra .lbl { color: var(--dim); font-size: 13px; margin-top: 4px; }
-  h2 { font-size: 17px; margin: 18px 0 10px; }
-  .caja { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+  .btn, .btn-ghost { min-height: 40px; padding: 0 16px; border-radius: 8px; font-size: 14px; font-weight: 500; transition: background-color .15s var(--curva), opacity .15s var(--curva); }
+  .btn { background: var(--ink); color: var(--bg); border: 1px solid transparent; }
+  .btn:hover { opacity: .88; }
+  .btn-ghost { background: transparent; border: 1px solid var(--borde); color: var(--ink); }
+  .btn-ghost:hover { background: var(--alto); }
+  .btn-link { flex: none; background: none; border: none; border-radius: 8px; color: var(--sec); font-size: 14px; min-height: 36px; padding: 0 12px; }
+  .btn-link:hover { background: var(--alto); color: var(--ink); }
+
+  /* ---- Cifras ---- */
+  .cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .cifra { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .cifra .num { font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .cifra .lbl { color: var(--sec); font-size: 13px; margin-top: 4px; }
+  .cifra .sub { color: var(--dim); font-size: 12px; line-height: 16px; margin-top: 4px; }
+  .cifra .sub .vencidos { color: var(--rust); font-weight: 500; }
+  .cifra.principal .num { font-size: 32px; line-height: 40px; }
+  #cifras .principal, #cifras .principal + .cifra { grid-column: 1 / -1; }
+  @media (min-width: 720px) {
+    .cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    #cifras { grid-template-columns: 1fr 1fr 1.5fr 1.2fr; }
+    #cifras .principal, #cifras .principal + .cifra { grid-column: auto; }
+  }
+
+  /* ---- Tablas ---- */
+  .caja { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; }
-  th { text-align: left; font-size: 12px; color: var(--dim); font-weight: 500; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  td { padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 14px; white-space: nowrap; }
+  th { text-align: left; font-size: 12px; line-height: 16px; color: var(--dim); font-weight: 500; padding: 12px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { height: 48px; padding: 8px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   tr:last-child td { border-bottom: none; }
   tr.click { cursor: pointer; }
+  tr.click:hover td { background: var(--alto); }
+  tr.click:focus-visible { outline-offset: -2px; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  td input, td textarea { width: 100%; min-width: 80px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; color: var(--ink); font-size: 14px; font-family: inherit; }
-  .placa { font-family: ui-monospace, monospace; background: var(--placa); color: #16181C; padding: 2px 7px; border-radius: 4px; font-size: 13px; border: 1px solid rgba(0,0,0,.35); }
-  .badge { display: inline-block; padding: 3px 9px; border-radius: 100px; font-size: 12px; font-weight: 500; }
-  .ok { background: rgba(78,156,134,.16); color: var(--teal); }
-  .warn { background: rgba(232,163,61,.18); color: var(--amber); }
-  .bad { background: rgba(192,85,59,.16); color: var(--rust); }
-  .vacio { color: var(--dim); padding: 24px; text-align: center; white-space: normal; }
-  .form { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; max-width: 560px; }
-  .campo { margin-bottom: 12px; }
-  .campo label { display: block; font-size: 12px; color: var(--dim); margin-bottom: 4px; }
-  .campo input, .campo select, .campo textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 9px 10px; color: var(--ink); font-size: 15px; font-family: inherit; }
-  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .barra { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-  .msg { font-size: 14px; min-height: 1.2em; margin: 8px 0; }
+  td strong { font-weight: 600; }
+  td.texto-largo { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+  tr.totales td { font-weight: 600; background: var(--alto); }
+  .vacio { color: var(--dim); padding: 24px 16px; text-align: center; white-space: normal; }
+
+  /* ---- La placa identifica cada carro ---- */
+  .placa { display: inline-block; background: var(--placa); color: #171717; padding: 0 8px; border-radius: 4px; font-size: 13px; line-height: 20px;
+           font-weight: 600; letter-spacing: .06em; border: 1px solid #171717; box-shadow: 0 0 0 1px var(--placa); white-space: nowrap; }
+  .id-carro { display: inline-flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
+  td .id-carro > :first-child { min-width: 28px; }
+
+  .badge { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .badge::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .ok { color: var(--teal); } .warn { color: var(--amber); } .bad { color: var(--rust); }
+
+  /* ---- Formularios ---- */
+  .form { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; max-width: 640px; }
+  .campo { margin-bottom: 16px; min-width: 0; }
+  .campo label { display: block; font-size: 13px; color: var(--sec); margin-bottom: 4px; }
+  input, select { width: 100%; height: 40px; background: var(--bg); border: 1px solid var(--borde); border-radius: 8px; padding: 0 12px; color: var(--ink); font: inherit; }
+  select { text-overflow: ellipsis; }
+  input::placeholder { color: var(--dim); }
+  input:focus-visible, select:focus-visible { outline-offset: -1px; }
+  input.dinero, td input[type=number] { font-variant-numeric: tabular-nums; }
+  .dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; }
+  .barra { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .barra .campo { display: flex; align-items: center; gap: 12px; margin: 0; }
+  .barra .campo label { margin: 0; white-space: nowrap; }
+  .filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .filtros .campo { margin: 0; align-self: end; }
+  .filtros .btn-ghost { width: 100%; }
+  .msg { margin: 12px 0; }
+  .msg:empty { margin: 0; }
   .msg.error { color: var(--rust); } .msg.bien { color: var(--teal); }
-  dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 0; width: min(640px, 96vw); max-height: 90vh; }
-  dialog::backdrop { background: rgba(0,0,0,.55); }
-  .dlg-cab { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  .dlg-cab h3 { margin: 0; font-size: 16px; display: flex; gap: 8px; align-items: center; }
-  .dlg-cuerpo { padding: 16px 18px; overflow-y: auto; }
-  .ficha { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px 16px; margin-bottom: 14px; }
-  .ficha .k { font-size: 12px; color: var(--dim); } .ficha .v { font-size: 14px; }
-  /* ---- Dashboard de gastos ---- */
-  .filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; background: var(--panel);
-             border: 1px solid var(--line); border-radius: 10px; padding: 12px 12px 0; margin-bottom: 16px; }
-  .cifra .sub { color: var(--dim); font-size: 12px; margin-top: 2px; }
-  .graficas { display: grid; grid-template-columns: 1fr; gap: 0 16px; }
-  @media (min-width: 760px) { .graficas { grid-template-columns: 1fr 1fr; } }
-  .grafica { padding: 8px 0; }
-  .hbar { display: grid; grid-template-columns: minmax(70px, 34%) 1fr auto; gap: 10px; align-items: center; padding: 7px 14px; }
-  .hbar.click { cursor: pointer; border-radius: 6px; }
-  .hbar.click:hover, .hbar.click:focus-visible { background: var(--bg); outline: none; }
-  .hbar .et { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hbar .et small { color: var(--dim); }
-  .hbar .pista { height: 14px; }
-  .hbar .relleno { height: 14px; min-width: 3px; background: var(--amber-btn); border-radius: 0 4px 4px 0; }
-  .hbar .val { font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-  .hbar .val small { color: var(--dim); margin-left: 4px; }
-  .columnas { display: flex; align-items: flex-end; gap: 2px; height: 190px; padding: 26px 14px 0; overflow-x: auto; }
-  .col { flex: 1 0 44px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
-  .col .barra-v { width: 70%; max-width: 46px; min-height: 2px; background: var(--amber-btn); border-radius: 4px 4px 0 0; position: relative; }
-  .col .barra-v.cero { background: var(--line); }
-  .col .barra-v span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--ink);
-                       white-space: nowrap; padding-bottom: 3px; font-variant-numeric: tabular-nums; }
-  .col .mes { font-size: 12px; color: var(--dim); padding: 6px 0 10px; border-top: 1px solid var(--line); width: 100%; text-align: center; }
-  td.texto-largo { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
-  tr.totales td { font-weight: 600; background: var(--bg); }
-  #login { max-width: 380px; margin: 60px auto; }
+
+  /* ---- Ventanas ---- */
+  dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; padding: 0; width: min(720px, calc(100vw - 24px)); max-height: 90vh; }
+  dialog::backdrop { background: rgba(0,0,0,.56); }
+  .dlg-cab { position: sticky; top: 0; z-index: 1; background: var(--panel); padding: 12px 8px 12px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .dlg-cab h3 { font-size: 16px; line-height: 24px; display: flex; gap: 12px; align-items: center; }
+  .dlg-cuerpo { padding: 20px; }
+  .dlg-pie { position: sticky; bottom: 0; z-index: 1; background: var(--panel); border-top: 1px solid var(--line); padding: 12px 20px;
+             display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+  .dlg-pie .msg { flex: 1 1 200px; margin: 0; }
+  .dlg-pie .msg:empty { display: none; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  #dlg-semana { width: min(1000px, calc(100vw - 24px)); }
+  .dlg-cuerpo .form { margin-top: 12px; padding: 16px; max-width: none; }
+  .ficha { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .ficha .k { font-size: 12px; line-height: 16px; color: var(--dim); } .ficha .v { overflow-wrap: anywhere; }
+
+  /* ---- Gráficas: lo más alto en amarillo, lo demás en gris ---- */
+  .graficas { display: grid; gap: 0 16px; }
+  .graficas > div { min-width: 0; }
+  @media (min-width: 900px) { .graficas { grid-template-columns: 3fr 2fr; } }
+  .grafica { padding: 8px; }
+  .hbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 8px; border-radius: 8px; }
+  .hbar.click { cursor: pointer; }
+  .hbar.click:hover { background: var(--alto); }
+  .hbar .et { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 1px; }
+  .hbar .et .id-carro { margin-right: 8px; }
+  .hbar .et small, .hbar .val small { color: var(--dim); font-size: 12px; }
+  .hbar .pista { grid-column: 1 / -1; grid-row: 2; height: 8px; border-radius: 4px; background: var(--alto); }
+  .hbar .relleno { height: 8px; min-width: 4px; background: var(--barra); border-radius: 4px; }
+  .hbar:first-child .relleno { background: var(--placa); }
+  .hbar .val { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .hbar .val small { display: inline-block; min-width: 36px; }
+  .columnas { display: flex; align-items: stretch; gap: 4px; height: 280px; padding: 36px 16px 0; overflow-x: auto; }
+  .col { flex: 1 0 48px; display: flex; flex-direction: column; }
+  .col .alto { flex: 1; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--borde); }
+  .col .barra-v { width: 72%; max-width: 56px; min-height: 2px; background: var(--barra); border-radius: 4px 4px 0 0; position: relative; }
+  .col .barra-v.maximo { background: var(--placa); }
+  .col .barra-v span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 12px; line-height: 16px; color: var(--sec);
+                       white-space: nowrap; padding-bottom: 4px; font-variant-numeric: tabular-nums; }
+  .col .barra-v.maximo span { color: var(--ink); font-weight: 600; }
+  .col .mes { font-size: 12px; line-height: 16px; color: var(--dim); padding: 8px 0 12px; text-align: center; white-space: nowrap; }
+
+  #login { max-width: 400px; margin: 96px auto 0; padding: 24px; }
+  #login h1 { font-size: 24px; line-height: 32px; margin-bottom: 20px; }
+  #login .btn { width: 100%; }
+
+  /* ---- Celular: cada fila de tabla se lee completa, sin desplazarse de lado ---- */
+  @media (max-width: 719px) {
+    input, select { font-size: 16px; height: 44px; }
+    .btn, .btn-ghost { min-height: 44px; }
+    #login { margin: 48px 16px 0; }
+    .filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .barra .campo { width: 100%; justify-content: space-between; }
+    .barra .campo input { width: 168px; }
+    .dlg-pie .btn { width: 100%; }
+    #form-asignar .dos { grid-template-columns: minmax(0, 1fr); }
+    table, tbody { display: block; }
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+    tr:last-child { border-bottom: 0; }
+    tr.click:hover, tr.totales { background: var(--alto); }
+    td, td.num { display: block; height: auto; padding: 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+    td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--dim); }
+    td.vacio { grid-column: 1 / -1; padding: 12px 0; text-align: center; }
+    td.texto-largo { max-width: none; overflow: visible; }
+    tr.totales td:first-child { grid-column: 1 / -1; }
+    td.vacio::before, tr.totales td:first-child::before, tr.totales td:empty { display: none; }
+
+    /* Filas con placa: placa e interno a la izquierda, estado a la derecha */
+    .t-placa tr { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
+    .t-placa td { grid-column: 1 / -1; color: var(--sec); }
+    .t-placa td[data-l]::before { display: none; }
+    .t-placa td[data-l=Placa] { grid-area: 1 / 1; padding: 1px; }
+    .t-placa td[data-l=Interno] { grid-area: 1 / 2; color: var(--ink); }
+    .t-placa td[data-l=Interno]::before { display: inline; content: 'Interno '; font-size: inherit; }
+    .t-placa td[data-l=Estado], .t-placa td[data-l=Documentos] { grid-area: 1 / 3; }
+    .t-placa td[data-l=Documento] { grid-area: 2 / 1 / 3 / 3; color: var(--ink); }
+    .t-placa td[data-l=Vence] { grid-area: 2 / 3; text-align: right; }
+    .t-placa td[data-l=Conductor] { color: var(--ink); }
+    .t-placa td[data-l=Desde]::before { display: inline; content: 'Desde '; font-size: inherit; }
+
+    /* Documentos del carro */
+    .t-docs tr { grid-template-columns: minmax(0, 1fr) auto; }
+    .t-docs td[data-l]::before { display: none; }
+    .t-docs td[data-l=Estado] { grid-area: 1 / 2; }
+    .t-docs td[data-l=Vence] { grid-area: 2 / 1; color: var(--sec); }
+
+    /* Gastos: categoría y valor primero */
+    .t-gastos tr { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; }
+    .t-gastos td[data-l]::before { display: none; }
+    .t-gastos td[data-l=Categoría] { grid-area: 1 / 1; font-weight: 500; }
+    .t-gastos td[data-l=Valor] { grid-area: 1 / 2; font-weight: 500; text-align: right; }
+    .t-gastos td[data-l=Descripción] { grid-area: 2 / 1 / 3 / 3; color: var(--sec); }
+    .t-gastos td[data-l=Interno] { grid-area: 3 / 1; padding: 1px; }
+    .t-gastos td[data-l=Fecha] { grid-area: 3 / 2; text-align: right; color: var(--sec); }
+    .t-placa td.vacio, .t-gastos td.vacio, .t-docs td.vacio { grid-area: 1 / 1 / 2 / -1; color: var(--dim); font-weight: 400; }
+
+    /* Planilla de la semana */
+    .t-semana tr { grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; padding: 16px; }
+    .t-semana td:first-child, .t-semana td:last-child { grid-column: 1 / -1; }
+    .t-semana td:first-child::before { display: none; }
+    .t-semana td::before { margin-bottom: 4px; }
+    .t-semana td input { padding: 0 8px; }
+    .t-resumen td:first-child { grid-column: 1 / -1; font-weight: 500; }
+    .t-resumen td:first-child::before { display: none; }
+  }
+  @media (min-width: 720px) {
+    .t-semana td:nth-child(2) { width: 96px; } .t-semana td:nth-child(3), .t-semana td:nth-child(4) { width: 168px; }
+    .t-semana td.num input { text-align: right; }
+    .t-semana td { height: 56px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   .oculto { display: none !important; }
 </style>
 </head>
@@ -96,56 +252,61 @@
 
 <!-- ============ INICIO DE SESIÓN ============ -->
 <section id="login" class="form oculto">
-  <h1 style="margin-top:0">Flota</h1>
+  <h1>Flota</h1>
   <form id="form-login">
-    <div class="campo"><label>Correo</label><input name="correo" type="email" required autocomplete="email"></div>
-    <div class="campo"><label>Contraseña</label><input name="clave" type="password" required autocomplete="current-password"></div>
-    <div class="msg error" id="msg-login"></div>
+    <div class="campo"><label for="c-login-correo">Correo</label><input id="c-login-correo" name="correo" type="email" required autocomplete="email"></div>
+    <div class="campo"><label for="c-login-clave">Contraseña</label><input id="c-login-clave" name="clave" type="password" required autocomplete="current-password"></div>
+    <div role="status" class="msg error" id="msg-login"></div>
     <button class="btn" type="submit">Entrar</button>
   </form>
 </section>
 
 <!-- ============ APLICACIÓN ============ -->
 <div id="app" class="oculto">
-  <header>
-    <div class="fila">
-      <div><h1>Flota</h1><small id="quien"></small></div>
-      <button class="btn-link" id="btn-salir">Salir</button>
-    </div>
+  <header id="cabecera">
+    <h1>Flota</h1>
+    <button type="button" id="btn-menu" aria-expanded="false" aria-controls="panel-menu" aria-label="Menú, estás en Inicio">
+      <span id="vista-actual">Inicio</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <div id="panel-menu">
     <nav id="menu">
       <button data-vista="inicio" class="activo">Inicio</button>
       <button data-vista="dashboard">Dashboard</button>
       <button data-vista="flota">Flota</button>
-      <button data-vista="semana" class="solo-admin">Registrar semana</button>
-      <button data-vista="gasto" class="solo-admin">Registrar gasto</button>
+      <button data-vista="semana" class="solo-admin">Ingresos</button>
+      <button data-vista="gasto" class="solo-admin">Gastos</button>
       <button data-vista="conductores">Conductores</button>
     </nav>
+    <div class="cuenta"><small id="quien"></small><button class="btn-link" id="btn-salir">Salir</button></div>
+    </div>
   </header>
 
   <main>
     <!-- Inicio -->
     <section id="v-inicio">
+      <h2 class="titulo" id="inicio-mes">Inicio</h2>
       <div class="cifras" id="cifras"></div>
       <h2>Documentos vencidos o por vencer</h2>
-      <div class="caja"><table><thead><tr><th>Interno</th><th>Placa</th><th>Documento</th><th>Vence</th><th>Estado</th></tr></thead><tbody id="t-vencimientos"></tbody></table></div>
+      <div class="caja"><table class="t-placa"><thead><tr><th>Interno</th><th>Placa</th><th>Documento</th><th>Vence</th><th>Estado</th></tr></thead><tbody id="t-vencimientos"></tbody></table></div>
     </section>
 
     <!-- Dashboard de gastos -->
     <section id="v-dashboard" class="oculto">
-      <h2 style="margin-top:0">Dashboard de gastos</h2>
+      <h2 class="titulo">Dashboard de gastos</h2>
       <div class="filtros">
-        <div class="campo"><label>Periodo</label>
+        <div class="campo"><label for="d-periodo">Periodo</label>
           <select id="d-periodo">
             <option value="mes">Este mes</option><option value="mes-pasado">Mes pasado</option>
             <option value="3meses">Últimos 3 meses</option><option value="anio" selected>Este año</option>
             <option value="todo">Todo</option><option value="personalizado">Personalizado</option>
           </select></div>
-        <div class="campo"><label>Desde</label><input type="date" id="d-desde"></div>
-        <div class="campo"><label>Hasta</label><input type="date" id="d-hasta"></div>
-        <div class="campo"><label>Empresa</label><select id="d-empresa"></select></div>
-        <div class="campo"><label>Carro</label><select id="d-carro"></select></div>
+        <div class="campo"><label for="d-desde">Desde</label><input type="date" id="d-desde"></div>
+        <div class="campo"><label for="d-hasta">Hasta</label><input type="date" id="d-hasta"></div>
+        <div class="campo"><label for="d-empresa">Empresa</label><select id="d-empresa"></select></div>
+        <div class="campo"><label for="d-carro">Carro</label><select id="d-carro"></select></div>
       </div>
-      <div class="msg error" id="msg-dashboard"></div>
+      <div role="status" class="msg error" id="msg-dashboard"></div>
       <div class="cifras" id="d-cifras"></div>
 
       <h2>Gastos por mes</h2>
@@ -153,7 +314,7 @@
 
       <div class="graficas">
         <div>
-          <h2>Gastos por carro <small style="color:var(--dim);font-weight:400;font-size:13px">· toca un carro para verlo solo</small></h2>
+          <h2>Gastos por carro <small>· toca un carro para verlo solo</small></h2>
           <div class="caja grafica" id="d-carro-graf"></div>
         </div>
         <div>
@@ -163,125 +324,155 @@
       </div>
 
       <h2>Los gastos más grandes del periodo</h2>
-      <div class="caja"><table><thead><tr><th>Fecha</th><th>Interno</th><th>Categoría</th><th>Descripción</th><th class="num">Valor</th></tr></thead><tbody id="d-top"></tbody></table></div>
+      <div class="caja"><table class="t-gastos"><thead><tr><th>Fecha</th><th>Interno</th><th>Categoría</th><th>Descripción</th><th class="num">Valor</th></tr></thead><tbody id="d-top"></tbody></table></div>
     </section>
 
     <!-- Flota -->
     <section id="v-flota" class="oculto">
-      <div class="barra"><h2 style="margin:0">Vehículos</h2><button class="btn solo-admin" id="btn-nuevo-carro">+ Agregar carro</button></div>
-      <div class="caja"><table>
+      <div class="barra"><h2 class="titulo">Vehículos</h2><button class="btn solo-admin" id="btn-nuevo-carro">Agregar carro</button></div>
+      <div class="caja"><table class="t-placa">
         <thead><tr><th>Interno</th><th>Placa</th><th>Empresa</th><th>Marca / línea</th><th>Conductor</th><th>Documentos</th></tr></thead>
         <tbody id="t-flota"></tbody>
       </table></div>
     </section>
 
-    <!-- Registrar semana -->
+    <!-- Ingresos -->
     <section id="v-semana" class="oculto">
-      <div class="barra">
-        <h2 style="margin:0">Ingresos de la semana</h2>
-        <div class="campo" style="margin:0"><label>Lunes de la semana</label><input type="date" id="semana-fecha"></div>
-      </div>
-      <div class="caja"><table>
-        <thead><tr><th>Interno</th><th class="num">Días</th><th class="num">Producido</th><th class="num">Pago conductor</th><th>Novedades</th></tr></thead>
-        <tbody id="t-semana"></tbody>
-      </table></div>
-      <div class="msg" id="msg-semana"></div>
-      <button class="btn" id="btn-guardar-semana">Guardar semana</button>
-
-      <h2 style="margin-top:28px">Ingresos registrados</h2>
+      <div class="barra"><h2 class="titulo">Ingresos registrados</h2><button class="btn solo-admin" id="btn-nuevos-ingresos">Añadir ingresos</button></div>
       <div class="filtros">
-        <div class="campo"><label>Ver</label>
+        <div class="campo"><label for="i-ver">Ver</label>
           <select id="i-ver"><option value="semana">Cada semana</option><option value="carro">Total por carro</option><option value="mes">Total por mes</option></select></div>
-        <div class="campo"><label>Desde</label><input type="date" id="i-desde"></div>
-        <div class="campo"><label>Hasta</label><input type="date" id="i-hasta"></div>
-        <div class="campo"><label>Empresa</label><select id="i-empresa"></select></div>
-        <div class="campo"><label>Carro</label><select id="i-carro"></select></div>
-        <div class="campo" style="align-self:end"><button type="button" class="btn-ghost" id="i-limpiar" style="width:100%">Quitar filtros</button></div>
+        <div class="campo"><label for="i-desde">Desde</label><input type="date" id="i-desde"></div>
+        <div class="campo"><label for="i-hasta">Hasta</label><input type="date" id="i-hasta"></div>
+        <div class="campo"><label for="i-empresa">Empresa</label><select id="i-empresa"></select></div>
+        <div class="campo"><label for="i-carro">Carro</label><select id="i-carro"></select></div>
+        <div class="campo"><button type="button" class="btn-ghost" id="i-limpiar">Quitar filtros</button></div>
       </div>
       <div class="cifras" id="i-cifras"></div>
-      <div class="msg" id="msg-ingresos"></div>
+      <div role="status" class="msg" id="msg-ingresos"></div>
       <div class="caja"><table>
         <thead id="i-cabeza"></thead>
         <tbody id="t-ingresos"></tbody>
       </table></div>
     </section>
 
-    <!-- Registrar gasto -->
+    <!-- Gastos -->
     <section id="v-gasto" class="oculto">
-      <h2>Registrar gasto</h2>
-      <form class="form" id="form-gasto">
-        <div class="dos">
-          <div class="campo"><label>Carro</label><select name="vehiculo_id" required class="sel-carros"></select></div>
-          <div class="campo"><label>Fecha</label><input name="fecha" type="date" required></div>
-        </div>
-        <div class="dos">
-          <div class="campo"><label>Categoría</label>
-            <select name="categoria" required>
-              <option value="mantenimiento">Mantenimiento</option><option value="repuestos">Repuestos</option>
-              <option value="llantas">Llantas</option><option value="rodamiento">Rodamiento a la empresa</option>
-              <option value="seguros">Seguros</option><option value="impuestos">Impuestos</option>
-              <option value="multas">Multas</option><option value="otros">Otros</option>
-            </select></div>
-          <div class="campo"><label>Valor (pesos)</label><input name="valor" type="number" min="1" step="1" required inputmode="numeric"></div>
-        </div>
-        <div class="campo"><label>Descripción</label><input name="descripcion" placeholder="Ej. cambio de bandas"></div>
-        <div class="dos">
-          <div class="campo"><label>Kilometraje</label><input name="kilometraje" type="number" min="0" inputmode="numeric"></div>
-          <div class="campo"><label>Proveedor</label><input name="proveedor"></div>
-        </div>
-        <div class="msg" id="msg-gasto"></div>
-        <button class="btn" type="submit">Guardar gasto</button>
-      </form>
-      <h2>Gastos registrados</h2>
+      <div class="barra"><h2 class="titulo">Gastos registrados</h2><button class="btn solo-admin" id="btn-nuevo-gasto">Añadir gasto</button></div>
       <div class="filtros">
-        <div class="campo"><label>Desde</label><input type="date" id="g-desde"></div>
-        <div class="campo"><label>Hasta</label><input type="date" id="g-hasta"></div>
-        <div class="campo"><label>Empresa</label><select id="g-empresa"></select></div>
-        <div class="campo"><label>Carro</label><select id="g-carro"></select></div>
-        <div class="campo" style="align-self:end"><button type="button" class="btn-ghost" id="g-limpiar" style="width:100%">Quitar filtros</button></div>
+        <div class="campo"><label for="g-desde">Desde</label><input type="date" id="g-desde"></div>
+        <div class="campo"><label for="g-hasta">Hasta</label><input type="date" id="g-hasta"></div>
+        <div class="campo"><label for="g-empresa">Empresa</label><select id="g-empresa"></select></div>
+        <div class="campo"><label for="g-carro">Carro</label><select id="g-carro"></select></div>
+        <div class="campo"><button type="button" class="btn-ghost" id="g-limpiar">Quitar filtros</button></div>
       </div>
-      <div class="msg" id="msg-lista-gastos"></div>
-      <div class="caja"><table><thead><tr><th>Fecha</th><th>Interno</th><th>Categoría</th><th>Descripción</th><th class="num">Valor</th></tr></thead><tbody id="t-gastos"></tbody></table></div>
+      <div role="status" class="msg" id="msg-gasto-guardado"></div>
+      <div role="status" class="msg" id="msg-lista-gastos"></div>
+      <div class="caja"><table class="t-gastos"><thead><tr><th>Fecha</th><th>Interno</th><th>Categoría</th><th>Descripción</th><th class="num">Valor</th></tr></thead><tbody id="t-gastos"></tbody></table></div>
     </section>
 
     <!-- Conductores -->
     <section id="v-conductores" class="oculto">
-      <h2>Conductor actual por carro</h2>
-      <div class="caja"><table><thead><tr><th>Interno</th><th>Placa</th><th>Conductor</th><th>Desde</th></tr></thead><tbody id="t-asignados"></tbody></table></div>
+      <div class="barra"><h2 class="titulo">Conductor actual por carro</h2><button class="btn solo-admin" id="btn-asignar">Asignar conductor</button></div>
+      <div role="status" class="msg" id="msg-asignado"></div>
+      <div class="caja"><table class="t-placa"><thead><tr><th>Interno</th><th>Placa</th><th>Conductor</th><th>Desde</th></tr></thead><tbody id="t-asignados"></tbody></table></div>
 
-      <div class="solo-admin">
-        <h2>Asignar conductor a un carro</h2>
-        <form class="form" id="form-asignar">
-          <div class="dos">
-            <div class="campo"><label>Carro</label><select name="vehiculo" required class="sel-carros"></select></div>
-            <div class="campo"><label>Conductor</label><select name="conductor" required id="sel-conductores"></select></div>
-          </div>
-          <div class="campo"><label>Desde</label><input name="fecha" type="date" required></div>
-          <div class="msg" id="msg-asignar"></div>
-          <button class="btn" type="submit">Asignar</button>
-        </form>
-
-        <h2>Nuevo conductor</h2>
-        <form class="form" id="form-conductor">
-          <div class="dos">
-            <div class="campo"><label>Nombre</label><input name="nombre" required></div>
-            <div class="campo"><label>Cédula</label><input name="cedula" required inputmode="numeric"></div>
-          </div>
-          <div class="dos">
-            <div class="campo"><label>Teléfono</label><input name="telefono" inputmode="tel"></div>
-            <div class="campo"><label>Categoría licencia</label><input name="categoria_licencia" placeholder="Ej. C2"></div>
-          </div>
-          <div class="campo"><label>Vence licencia</label><input name="vence_licencia" type="date"></div>
-          <div class="msg" id="msg-conductor"></div>
-          <button class="btn" type="submit">Guardar conductor</button>
-        </form>
-      </div>
-
-      <h2>Todos los conductores</h2>
+      <div class="barra"><h2>Todos los conductores</h2><button class="btn-ghost solo-admin" id="btn-nuevo-conductor">Añadir conductor</button></div>
+      <div role="status" class="msg" id="msg-conductor-guardado"></div>
       <div class="caja"><table><thead><tr><th>Nombre</th><th>Cédula</th><th>Teléfono</th><th>Licencia</th><th>Vence licencia</th></tr></thead><tbody id="t-conductores"></tbody></table></div>
     </section>
   </main>
 </div>
+
+<!-- Añadir ingresos de una semana -->
+<dialog id="dlg-semana" aria-labelledby="semana-titulo">
+  <div class="dlg-cab"><h3 id="semana-titulo">Añadir ingresos de la semana</h3><button type="button" class="btn-link" id="btn-cerrar-semana">Cerrar</button></div>
+  <div class="dlg-cuerpo">
+    <div class="barra">
+      <div class="campo"><label for="semana-fecha">Lunes de la semana</label><input type="date" id="semana-fecha"></div>
+    </div>
+    <div class="caja"><table class="t-semana">
+      <thead><tr><th>Interno</th><th class="num">Días</th><th class="num">Producido</th><th class="num">Pago conductor</th><th>Novedades</th></tr></thead>
+      <tbody id="t-semana"></tbody>
+    </table></div>
+  </div>
+  <div class="dlg-pie">
+    <div role="status" class="msg" id="msg-semana"></div>
+    <button type="button" class="btn" id="btn-guardar-semana">Guardar semana</button>
+  </div>
+</dialog>
+
+<!-- Añadir gasto -->
+<dialog id="dlg-gasto" aria-labelledby="gasto-titulo">
+  <div class="dlg-cab"><h3 id="gasto-titulo">Añadir gasto</h3><button type="button" class="btn-link" data-cerrar-form>Cerrar</button></div>
+  <form id="form-gasto">
+    <div class="dlg-cuerpo">
+      <div class="dos">
+        <div class="campo"><label for="c-gasto-vehiculo_id">Carro</label><select id="c-gasto-vehiculo_id" name="vehiculo_id" required class="sel-carros"></select></div>
+        <div class="campo"><label for="c-gasto-fecha">Fecha</label><input id="c-gasto-fecha" name="fecha" type="date" required></div>
+      </div>
+      <div class="dos">
+        <div class="campo"><label for="c-gasto-categoria">Categoría</label>
+          <select id="c-gasto-categoria" name="categoria" required>
+            <option value="mantenimiento">Mantenimiento</option><option value="repuestos">Repuestos</option>
+            <option value="llantas">Llantas</option><option value="rodamiento">Rodamiento a la empresa</option>
+            <option value="seguros">Seguros</option><option value="impuestos">Impuestos</option>
+            <option value="multas">Multas</option><option value="otros">Otros</option>
+          </select></div>
+        <div class="campo"><label for="c-gasto-valor">Valor (pesos)</label><input id="c-gasto-valor" name="valor" class="dinero" data-entero required inputmode="numeric" autocomplete="off"></div>
+      </div>
+      <div class="campo"><label for="c-gasto-descripcion">Descripción</label><input id="c-gasto-descripcion" name="descripcion" placeholder="Ej. cambio de bandas"></div>
+      <div class="dos">
+        <div class="campo"><label for="c-gasto-kilometraje">Kilometraje</label><input id="c-gasto-kilometraje" name="kilometraje" type="number" min="0" inputmode="numeric"></div>
+        <div class="campo"><label for="c-gasto-proveedor">Proveedor</label><input id="c-gasto-proveedor" name="proveedor"></div>
+      </div>
+    </div>
+    <div class="dlg-pie">
+      <div role="status" class="msg" id="msg-gasto"></div>
+      <button class="btn" type="submit">Guardar gasto</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Asignar conductor a un carro -->
+<dialog id="dlg-asignar" aria-labelledby="asignar-titulo">
+  <div class="dlg-cab"><h3 id="asignar-titulo">Asignar conductor a un carro</h3><button type="button" class="btn-link" data-cerrar-form>Cerrar</button></div>
+  <form id="form-asignar">
+    <div class="dlg-cuerpo">
+      <div class="dos">
+        <div class="campo"><label for="c-asignar-vehiculo">Carro</label><select id="c-asignar-vehiculo" name="vehiculo" required class="sel-carros"></select></div>
+        <div class="campo"><label for="sel-conductores">Conductor</label><select name="conductor" required id="sel-conductores"></select></div>
+      </div>
+      <div class="campo"><label for="c-asignar-fecha">Desde</label><input id="c-asignar-fecha" name="fecha" type="date" required></div>
+    </div>
+    <div class="dlg-pie">
+      <div role="status" class="msg" id="msg-asignar"></div>
+      <button class="btn" type="submit">Asignar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Añadir conductor -->
+<dialog id="dlg-conductor" aria-labelledby="conductor-titulo">
+  <div class="dlg-cab"><h3 id="conductor-titulo">Añadir conductor</h3><button type="button" class="btn-link" data-cerrar-form>Cerrar</button></div>
+  <form id="form-conductor">
+    <div class="dlg-cuerpo">
+      <div class="dos">
+        <div class="campo"><label for="c-conductor-nombre">Nombre</label><input id="c-conductor-nombre" name="nombre" required></div>
+        <div class="campo"><label for="c-conductor-cedula">Cédula</label><input id="c-conductor-cedula" name="cedula" required inputmode="numeric"></div>
+      </div>
+      <div class="dos">
+        <div class="campo"><label for="c-conductor-telefono">Teléfono</label><input id="c-conductor-telefono" name="telefono" inputmode="tel"></div>
+        <div class="campo"><label for="c-conductor-categoria_licencia">Categoría licencia</label><input id="c-conductor-categoria_licencia" name="categoria_licencia" placeholder="Ej. C2"></div>
+      </div>
+      <div class="campo"><label for="c-conductor-vence_licencia">Vence licencia</label><input id="c-conductor-vence_licencia" name="vence_licencia" type="date"></div>
+    </div>
+    <div class="dlg-pie">
+      <div role="status" class="msg" id="msg-conductor"></div>
+      <button class="btn" type="submit">Guardar conductor</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- Hoja de vida del carro -->
 <dialog id="dlg-carro">
@@ -290,19 +481,19 @@
     <div class="ficha" id="carro-ficha"></div>
     <button class="btn-ghost solo-admin" id="btn-editar-carro">Editar datos</button>
     <h2>Documentos</h2>
-    <div class="caja"><table><thead><tr><th>Documento</th><th>Vence</th><th>Estado</th></tr></thead><tbody id="carro-docs"></tbody></table></div>
-    <form class="form solo-admin" id="form-doc" style="margin-top:10px">
+    <div class="caja"><table class="t-docs"><thead><tr><th>Documento</th><th>Vence</th><th>Estado</th></tr></thead><tbody id="carro-docs"></tbody></table></div>
+    <form class="form solo-admin" id="form-doc">
       <div class="dos">
-        <div class="campo"><label>Documento</label>
-          <select name="tipo"><option>SOAT</option><option>Técnico-mecánica</option><option>Tarjeta de operación</option>
+        <div class="campo"><label for="c-doc-tipo">Documento</label>
+          <select id="c-doc-tipo" name="tipo"><option>SOAT</option><option>Técnico-mecánica</option><option>Tarjeta de operación</option>
             <option>Póliza RC contractual</option><option>Póliza RC extracontractual</option><option>Tarjeta de propiedad</option><option>Otro</option></select></div>
-        <div class="campo"><label>Nueva fecha de vencimiento</label><input name="fecha_vencimiento" type="date" required></div>
+        <div class="campo"><label for="c-doc-fecha_vencimiento">Nueva fecha de vencimiento</label><input id="c-doc-fecha_vencimiento" name="fecha_vencimiento" type="date" required></div>
       </div>
-      <div class="msg" id="msg-doc"></div>
+      <div role="status" class="msg" id="msg-doc"></div>
       <button class="btn" type="submit">Actualizar vencimiento</button>
     </form>
     <h2>Resumen por mes</h2>
-    <div class="caja"><table><thead><tr><th>Mes</th><th class="num">Producido</th><th class="num">Conductor</th><th class="num">Gastos</th><th class="num">Neto</th></tr></thead><tbody id="carro-resumen"></tbody></table></div>
+    <div class="caja"><table class="t-resumen"><thead><tr><th>Mes</th><th class="num">Producido</th><th class="num">Conductor</th><th class="num">Gastos</th><th class="num">Neto</th></tr></thead><tbody id="carro-resumen"></tbody></table></div>
   </div>
 </dialog>
 
@@ -313,24 +504,24 @@
     <form id="form-carro">
       <input type="hidden" name="id">
       <div class="dos">
-        <div class="campo"><label>N.º interno</label><input name="numero_interno" required></div>
-        <div class="campo"><label>Placa</label><input name="placa" required></div>
+        <div class="campo"><label for="c-carro-numero_interno">N.º interno</label><input id="c-carro-numero_interno" name="numero_interno" required></div>
+        <div class="campo"><label for="c-carro-placa">Placa</label><input id="c-carro-placa" name="placa" required></div>
       </div>
       <div class="dos">
-        <div class="campo"><label>Empresa afiliada</label><select name="empresa_id" id="sel-empresas"></select></div>
-        <div class="campo"><label>Clase</label>
-          <select name="clase"><option value="">—</option><option>Buseta</option><option>Microbús</option><option>Bus</option><option>Campero</option><option>Automóvil</option><option>Otro</option></select></div>
+        <div class="campo"><label for="sel-empresas">Empresa afiliada</label><select name="empresa_id" id="sel-empresas"></select></div>
+        <div class="campo"><label for="c-carro-clase">Clase</label>
+          <select id="c-carro-clase" name="clase"><option value="">—</option><option>Buseta</option><option>Microbús</option><option>Bus</option><option>Campero</option><option>Automóvil</option><option>Otro</option></select></div>
       </div>
       <div class="dos">
-        <div class="campo"><label>Marca</label><input name="marca"></div>
-        <div class="campo"><label>Línea</label><input name="linea" placeholder="Ej. NPR"></div>
+        <div class="campo"><label for="c-carro-marca">Marca</label><input id="c-carro-marca" name="marca"></div>
+        <div class="campo"><label for="c-carro-linea">Línea</label><input id="c-carro-linea" name="linea" placeholder="Ej. NPR"></div>
       </div>
       <div class="dos">
-        <div class="campo"><label>Modelo (año)</label><input name="modelo" type="number" min="1970" max="2100"></div>
-        <div class="campo"><label>Serie / VIN</label><input name="serie"></div>
+        <div class="campo"><label for="c-carro-modelo">Modelo (año)</label><input id="c-carro-modelo" name="modelo" type="number" min="1970" max="2100"></div>
+        <div class="campo"><label for="c-carro-serie">Serie / VIN</label><input id="c-carro-serie" name="serie"></div>
       </div>
-      <div class="campo"><label>Fecha de matrícula</label><input name="fecha_matricula" type="date"></div>
-      <div class="msg" id="msg-carro"></div>
+      <div class="campo"><label for="c-carro-fecha_matricula">Fecha de matrícula</label><input id="c-carro-fecha_matricula" name="fecha_matricula" type="date"></div>
+      <div role="status" class="msg" id="msg-carro"></div>
       <button class="btn" type="submit">Guardar</button>
     </form>
   </div>
@@ -370,10 +561,42 @@ function lunesDe(iso) {
 }
 
 function badge(semaforo, dias) {
-  if (semaforo === 'vencido') return `<span class="badge bad">Vencido hace ${-dias} días</span>`;
-  if (semaforo === 'vence en 7 días' || semaforo === 'vence en 30 días') return `<span class="badge warn">Faltan ${dias} días</span>`;
+  const n = Math.abs(dias), d = n === 1 ? 'día' : 'días';
+  if (semaforo === 'vencido') return `<span class="badge bad">${n ? `Vencido hace ${n} ${d}` : 'Vencido'}</span>`;
+  if (semaforo === 'vence en 7 días' || semaforo === 'vence en 30 días') return `<span class="badge warn">${n ? `Falta${n === 1 ? '' : 'n'} ${n} ${d}` : 'Vence hoy'}</span>`;
   return '<span class="badge ok">Al día</span>';
 }
+
+// Número interno y placa: así se identifica un carro en toda la app
+const idCarro = (c) => (c?.numero_interno
+  ? `<span class="id-carro"><span>${esc(c.numero_interno)}</span>${c.placa ? `<span class="placa">${esc(c.placa)}</span>` : ''}</span>` : '—');
+
+// Campos de dinero: se ven con puntos de miles (1.450.000) y admiten centavos con coma
+const conMiles = (n) => (n === null || n === undefined || n === '' ? '' : Number(n).toLocaleString('es-CO', { maximumFractionDigits: 2, useGrouping: 'always' }));
+const aNumero = (t) => Number(String(t).replace(/\./g, '').replace(',', '.')) || 0;
+document.addEventListener('input', (ev) => {
+  const el = ev.target;
+  if (!el.matches('input.dinero')) return;
+  const trasCursor = el.value.slice(el.selectionEnd).replace(/[^\d,]/g, '').length;
+  let t = el.value.replace(/[^\d,]/g, '');
+  const centavos = !('entero' in el.dataset) && /^\d+,\d{0,2}$/.test(t);
+  if (!centavos) t = t.replace(/,/g, '');
+  const [ent, dec] = t.split(',');
+  el.value = ent.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.') + (dec === undefined ? '' : ',' + dec);
+  let pos = el.value.length;   // el cursor se queda junto a la misma cifra
+  for (let faltan = trasCursor; faltan > 0 && pos > 0; pos--) if (el.value[pos - 1] !== '.') faltan--;
+  el.setSelectionRange(pos, pos);
+});
+
+// En el celular cada celda muestra el título de su columna (lo usa el CSS con data-l)
+function rotular(tabla) {
+  const titulos = [...tabla.tHead.querySelectorAll('th')].flatMap((th) => Array(th.colSpan).fill(th.textContent));
+  for (const tr of tabla.tBodies[0].rows) {
+    let i = 0;
+    for (const td of tr.cells) { td.dataset.l = titulos[i] || ''; i += td.colSpan; }
+  }
+}
+$$('table').forEach((t) => new MutationObserver(() => rotular(t)).observe(t.tBodies[0], { childList: true }));
 
 function mensaje(id, texto, tipo) {
   const el = $(id);
@@ -463,15 +686,50 @@ async function cargarBase() {
 // =====================================================================
 // 5. NAVEGACIÓN
 // =====================================================================
-const vistas = { inicio: pintarInicio, dashboard: pintarDashboard, flota: pintarFlota, semana: pintarSemana, gasto: pintarGastos, conductores: pintarConductores };
+const vistas = { inicio: pintarInicio, dashboard: pintarDashboard, flota: pintarFlota, semana: pintarVistaIngresos, gasto: pintarGastos, conductores: pintarConductores };
+
+function abrirMenu(abrir) {
+  $('#cabecera').classList.toggle('abierto', abrir);
+  $('#btn-menu').setAttribute('aria-expanded', abrir);
+}
+$('#btn-menu').addEventListener('click', () => abrirMenu(!$('#cabecera').classList.contains('abierto')));
+document.addEventListener('click', (ev) => { if (!ev.target.closest('#cabecera')) abrirMenu(false); });
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && $('#cabecera').classList.contains('abierto')) { abrirMenu(false); $('#btn-menu').focus(); }
+});
 
 async function mostrarVista(nombre) {
-  $$('#menu button').forEach((b) => b.classList.toggle('activo', b.dataset.vista === nombre));
+  $$('#menu button').forEach((b) => {
+    const activo = b.dataset.vista === nombre;
+    b.classList.toggle('activo', activo);
+    if (!activo) { b.removeAttribute('aria-current'); return; }
+    b.setAttribute('aria-current', 'page');
+    $('#vista-actual').textContent = b.textContent;
+    $('#btn-menu').setAttribute('aria-label', 'Menú, estás en ' + b.textContent);
+  });
+  abrirMenu(false);
+  window.scrollTo(0, 0);
   Object.keys(vistas).forEach((v) => $('#v-' + v).classList.toggle('oculto', v !== nombre));
   await vistas[nombre]();
 }
 $('#menu').addEventListener('click', (ev) => { if (ev.target.dataset.vista) mostrarVista(ev.target.dataset.vista); });
 $$('[data-cerrar]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+
+// Ventana con formulario: si hay datos sin guardar, pregunta antes de cerrarse
+function ventanaConFormulario(sel, pregunta) {
+  const dlg = $(sel), form = dlg.querySelector('form');
+  let sinGuardar = false;
+  const descartar = () => !sinGuardar || confirm(pregunta);
+  form.addEventListener('input', () => { sinGuardar = true; });
+  dlg.querySelector('[data-cerrar-form]').addEventListener('click', () => { if (descartar()) dlg.close(); });
+  dlg.addEventListener('cancel', (ev) => { if (!descartar()) ev.preventDefault(); });   // tecla Escape
+  return {
+    form,
+    abrir() { sinGuardar = false; dlg.showModal(); },
+    cerrar() { sinGuardar = false; dlg.close(); },
+    ocupado(si) { form.querySelector('[type=submit]').disabled = si; },   // evita guardar dos veces
+  };
+}
 
 // =====================================================================
 // 6. INICIO
@@ -486,11 +744,17 @@ async function pintarInicio() {
   const suma = (k) => filas.reduce((t, f) => t + Number(f[k] || 0), 0);
   const venc = rv.data || [];
 
+  const vencidos = venc.filter((v) => v.semaforo === 'vencido').length, porVencer = venc.length - vencidos;
+  const detalle = [vencidos ? `<span class="vencidos">${vencidos} vencido${vencidos === 1 ? '' : 's'}</span>` : '',
+                   porVencer ? `${porVencer} por vencer` : ''].filter(Boolean).join(' · ');
+  const titulo = nombreMes(mes);
+  $('#inicio-mes').textContent = titulo[0].toUpperCase() + titulo.slice(1);
+
   $('#cifras').innerHTML = `
-    <div class="cifra"><div class="num">${pesos(suma('producido'))}</div><div class="lbl">Producido en ${nombreMes(mes)}</div></div>
+    <div class="cifra"><div class="num">${pesos(suma('producido'))}</div><div class="lbl">Producido</div></div>
     <div class="cifra"><div class="num">${pesos(suma('pago_conductor') + suma('gastos'))}</div><div class="lbl">Conductores y gastos</div></div>
-    <div class="cifra"><div class="num">${pesos(suma('neto'))}</div><div class="lbl">Neto del mes</div></div>
-    <div class="cifra"><div class="num">${venc.length}</div><div class="lbl">Documentos vencidos o por vencer</div></div>`;
+    <div class="cifra principal"><div class="num">${pesos(suma('neto'))}</div><div class="lbl">Neto del mes</div></div>
+    <div class="cifra"><div class="num">${venc.length}</div><div class="lbl">Documentos vencidos o por vencer</div>${detalle ? `<div class="sub">${detalle}</div>` : ''}</div>`;
 
   $('#t-vencimientos').innerHTML = venc.length
     ? venc.map((v) => `<tr><td>${esc(v.numero_interno)}</td><td><span class="placa">${esc(v.placa)}</span></td>
@@ -513,7 +777,7 @@ const pesosCorto = (n) => {
   if (n >= 1e3) return '$' + Math.round(n / 1e3).toLocaleString('es-CO') + ' mil';
   return pesos(n);
 };
-const mesCorto = (ym) => new Date(ym + '-15T12:00:00').toLocaleDateString('es-CO', { month: 'short', year: '2-digit' }).replace('.', '');
+const mesCorto = (ym) => new Date(ym + '-15T12:00:00').toLocaleDateString('es-CO', { month: 'short', year: '2-digit' }).replace('.', '').replace(' de ', ' ');
 const isoDe = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 let dashListo = false;
@@ -642,7 +906,7 @@ async function pintarDashboard() {
   const listaCarros = Object.entries(porCarro).map(([id, s]) => {
     const c = carroDe[id] || {};
     return { id, ...s, etiqueta: c.numero_interno || '?', titulo: `Interno ${c.numero_interno || '?'}`,
-             html: `${esc(c.numero_interno || '?')} <small>${esc(c.empresas?.nombre || '')}</small>` };
+             html: `${c.numero_interno ? idCarro(c) : '?'} <small>${esc(c.empresas?.nombre || '')}</small>` };
   }).sort((a, b) => b.valor - a.valor);
   const listaCat = Object.entries(porCat).map(([k, s]) => ({ ...s, etiqueta: NOMBRE_CATEGORIA[k] || k }))
     .sort((a, b) => b.valor - a.valor);
@@ -664,9 +928,9 @@ async function pintarDashboard() {
     <div class="cifra"><div class="num">${pesos(total)}</div><div class="lbl">Total de gastos del periodo</div></div>
     <div class="cifra"><div class="num">${filas.length}</div><div class="lbl">Gastos registrados</div>
       <div class="sub">${conGasto > 1 ? 'Promedio ' + pesos(total / conGasto) + ' en cada mes con gastos' : ''}</div></div>
-    <div class="cifra"><div class="num">${top ? esc(top.etiqueta) : '—'}</div><div class="lbl">Carro que más gastó</div>
+    <div class="cifra"><div class="num">${top ? (carroDe[top.id] ? idCarro(carroDe[top.id]) : '?') : '—'}</div><div class="lbl">Carro que más gastó</div>
       <div class="sub">${top ? pesos(top.valor) : ''}</div></div>
-    <div class="cifra"><div class="num" style="font-size:18px">${topCat ? esc(topCat.etiqueta) : '—'}</div><div class="lbl">Categoría más alta</div>
+    <div class="cifra"><div class="num">${topCat ? esc(topCat.etiqueta) : '—'}</div><div class="lbl">Categoría más alta</div>
       <div class="sub">${topCat && total ? Math.round((topCat.valor / total) * 100) + '% del total' : ''}</div></div>`;
 
   // --- Por mes (columnas) ---
@@ -674,9 +938,10 @@ async function pintarDashboard() {
   $('#d-mes').innerHTML = meses.length ? meses.map((k) => {
     const v = porMes[k]?.valor || 0, n = porMes[k]?.n || 0;
     return `<div class="col" title="${nombreMes(k + '-01')}: ${pesos(v)} · ${n} gasto${n === 1 ? '' : 's'}">
-      <div class="barra-v${v ? '' : ' cero'}" style="height:${v ? Math.max((v / maxMes) * 100, 2) : 1}%">${v ? `<span>${pesosCorto(v)}</span>` : ''}</div>
+      <div class="alto">${v ? `<div class="barra-v${v === maxMes ? ' maximo' : ''}" style="height:${Math.max((v / maxMes) * 100, 2)}%"><span>${pesosCorto(v)}</span></div>` : ''}</div>
       <div class="mes">${mesCorto(k)}</div></div>`;
   }).join('') : '<div class="vacio">Sin datos.</div>';
+  $('#d-mes').scrollLeft = $('#d-mes').scrollWidth;   // en pantallas angostas, empezar por el mes más reciente
 
   // --- Por carro y por categoría ---
   $('#d-carro-graf').innerHTML = barrasHorizontales(listaCarros, { clic: true });
@@ -685,7 +950,7 @@ async function pintarDashboard() {
   // --- Los más grandes ---
   const grandes = [...filas].sort((a, b) => b.valor - a.valor).slice(0, 10);
   $('#d-top').innerHTML = grandes.length
-    ? grandes.map((g) => `<tr><td>${fecha(g.fecha)}</td><td>${esc(carroDe[g.vehiculo_id]?.numero_interno)}</td>
+    ? grandes.map((g) => `<tr><td>${fecha(g.fecha)}</td><td>${idCarro(carroDe[g.vehiculo_id])}</td>
         <td>${esc(NOMBRE_CATEGORIA[g.categoria] || g.categoria)}</td><td>${esc(g.descripcion) || '—'}</td>
         <td class="num">${pesos(g.valor)}</td></tr>`).join('')
     : '<tr><td colspan="5" class="vacio">No hay gastos con estos filtros.</td></tr>';
@@ -705,13 +970,14 @@ async function pintarFlota() {
   const etiqueta = ['<span class="badge ok">Al día</span>', '<span class="badge warn">Por vencer</span>', '<span class="badge bad">Vencido</span>'];
 
   $('#t-flota').innerHTML = carros.length
-    ? carros.map((c) => `<tr class="click" data-id="${c.id}">
+    ? carros.map((c) => `<tr class="click" data-id="${c.id}" tabindex="0">
         <td>${esc(c.numero_interno)}</td><td><span class="placa">${esc(c.placa)}</span></td>
         <td>${esc(c.empresas?.nombre) || '—'}</td><td>${esc([c.marca, c.linea].filter(Boolean).join(' ')) || '—'}</td>
         <td>${esc(conductorDe[c.id]) || '—'}</td><td>${etiqueta[peor[c.id] || 0]}</td></tr>`).join('')
     : '<tr><td colspan="6" class="vacio">No hay carros todavía.</td></tr>';
 }
 $('#t-flota').addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-id]'); if (tr) abrirCarro(tr.dataset.id); });
+$('#t-flota').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches('tr[data-id]')) abrirCarro(ev.target.dataset.id); });
 
 let carroAbierto = null;
 async function abrirCarro(id) {
@@ -791,35 +1057,65 @@ $('#form-carro').addEventListener('submit', async (ev) => {
 });
 
 // =====================================================================
-// 8. REGISTRAR SEMANA
+// 8. INGRESOS: la página muestra los registrados; se añaden en una ventana
 // =====================================================================
+let semanaAbierta = '';       // la semana que está pintada en la planilla
+let semanaSinGuardar = false;
+let semanaTurno = 0;
+
+async function pintarVistaIngresos() {
+  if (!filtrosIngresosListos) prepararFiltrosIngresos();
+  await pintarIngresos();
+}
+
+const descartarSemana = () => !semanaSinGuardar || confirm('Hay ingresos sin guardar. ¿Quieres descartarlos?');
+
+$('#btn-nuevos-ingresos').addEventListener('click', () => {
+  $('#semana-fecha').value = lunesDe(hoyISO());
+  $('#t-semana').innerHTML = '';
+  $('#dlg-semana').showModal();
+  pintarSemana();
+});
+$('#btn-cerrar-semana').addEventListener('click', () => { if (descartarSemana()) $('#dlg-semana').close(); });
+$('#dlg-semana').addEventListener('cancel', (ev) => { if (!descartarSemana()) ev.preventDefault(); });   // tecla Escape
+$('#t-semana').addEventListener('input', () => { semanaSinGuardar = true; });
+
 $('#semana-fecha').addEventListener('change', (ev) => {
-  if (!ev.target.value) return;
+  if (!ev.target.value || !descartarSemana()) { ev.target.value = semanaAbierta; return; }
   ev.target.value = lunesDe(ev.target.value);   // siempre se guarda con el lunes
   pintarSemana();
 });
 
 async function pintarSemana() {
-  if (!filtrosIngresosListos) prepararFiltrosIngresos();
-  pintarIngresos();
-  const input = $('#semana-fecha');
-  if (!input.value) input.value = lunesDe(hoyISO());
+  const turno = ++semanaTurno;
+  const semana = $('#semana-fecha').value;
+  semanaAbierta = semana;
+  semanaSinGuardar = false;
   mensaje('#msg-semana', '');
-  const { data } = await db.from('ingresos_semanales').select('*').eq('semana', input.value);
+  $('#btn-guardar-semana').disabled = true;   // no se guarda hasta tener los datos de esta semana
+  const { data, error: err } = await db.from('ingresos_semanales').select('*').eq('semana', semana);
+  if (turno !== semanaTurno) return;
+  if (err) {
+    $('#t-semana').innerHTML = '';
+    mensaje('#msg-semana', 'No se pudo leer la semana: ' + error(err), 'error');
+    return;
+  }
+  semanaSinGuardar = false;
+  $('#btn-guardar-semana').disabled = false;
   const previo = Object.fromEntries((data || []).map((r) => [r.vehiculo_id, r]));
   $('#t-semana').innerHTML = carros.filter((c) => c.estado !== 'retirado').map((c) => {
     const r = previo[c.id] || {};
     return `<tr data-id="${c.id}">
-      <td>${esc(c.numero_interno)}</td>
-      <td><input name="dias" type="number" min="0" max="7" inputmode="numeric" value="${r.dias_trabajados ?? ''}" style="width:60px"></td>
-      <td><input name="producido" type="number" min="0" inputmode="numeric" value="${r.producido ?? ''}"></td>
-      <td><input name="pago" type="number" min="0" inputmode="numeric" value="${r.pago_conductor ?? ''}"></td>
-      <td><input name="novedades" value="${esc(r.novedades)}" placeholder="Ej. se varó el martes"></td></tr>`;
+      <td>${idCarro(c)}</td>
+      <td class="num"><input name="dias" type="number" min="0" max="7" inputmode="numeric" aria-label="Días, interno ${esc(c.numero_interno)}" value="${r.dias_trabajados ?? ''}"></td>
+      <td class="num"><input name="producido" class="dinero" inputmode="decimal" autocomplete="off" aria-label="Producido, interno ${esc(c.numero_interno)}" value="${conMiles(r.producido)}"></td>
+      <td class="num"><input name="pago" class="dinero" inputmode="decimal" autocomplete="off" aria-label="Pago conductor, interno ${esc(c.numero_interno)}" value="${conMiles(r.pago_conductor)}"></td>
+      <td><input name="novedades" aria-label="Novedades, interno ${esc(c.numero_interno)}" value="${esc(r.novedades)}" placeholder="Ej. se varó el martes"></td></tr>`;
   }).join('') || '<tr><td colspan="5" class="vacio">No hay carros activos.</td></tr>';
 }
 
 $('#btn-guardar-semana').addEventListener('click', async () => {
-  const semana = $('#semana-fecha').value;
+  const semana = semanaAbierta;
   const conductorDe = Object.fromEntries(actuales.map((a) => [a.vehiculo_id, a.conductor_id]));
   const filas = [];
   $$('#t-semana tr[data-id]').forEach((tr) => {
@@ -827,16 +1123,20 @@ $('#btn-guardar-semana').addEventListener('click', async () => {
     if (!v('dias') && !v('producido') && !v('pago') && !v('novedades')) return;  // fila vacía: no se guarda
     filas.push({
       vehiculo_id: tr.dataset.id, semana, conductor_id: conductorDe[tr.dataset.id] || null,
-      dias_trabajados: Number(v('dias') || 0), producido: Number(v('producido') || 0),
-      pago_conductor: Number(v('pago') || 0), novedades: v('novedades') || null,
+      dias_trabajados: Number(v('dias') || 0), producido: aNumero(v('producido')),
+      pago_conductor: aNumero(v('pago')), novedades: v('novedades') || null,
     });
   });
   if (!filas.length) { mensaje('#msg-semana', 'No hay datos para guardar.', 'error'); return; }
   mensaje('#msg-semana', 'Guardando…');
+  $('#btn-guardar-semana').disabled = true;
   const { error: err } = await db.from('ingresos_semanales').upsert(filas, { onConflict: 'vehiculo_id,semana' });
+  $('#btn-guardar-semana').disabled = false;
   if (err) { mensaje('#msg-semana', error(err), 'error'); return; }
-  mensaje('#msg-semana', `Semana guardada: ${filas.length} carros.`, 'bien');
-  pintarIngresos();
+  semanaSinGuardar = false;
+  $('#dlg-semana').close();
+  await pintarIngresos();
+  if (!$('#msg-ingresos').textContent) mensaje('#msg-ingresos', `Semana del ${fecha(semana)} guardada: ${filas.length} carro${filas.length === 1 ? '' : 's'}.`, 'bien');
 });
 
 // ---- Tabla de ingresos registrados, con filtros ----
@@ -905,7 +1205,7 @@ async function pintarIngresos() {
     $('#t-ingresos').innerHTML = filas.length
       ? [...filas].sort(orden).map((f) => {
           const c = carroDe[f.vehiculo_id] || {};
-          return `<tr><td>${fecha(f.semana)}</td><td>${esc(c.numero_interno)}</td><td>${esc(c.empresas?.nombre) || '—'}</td>
+          return `<tr><td>${fecha(f.semana)}</td><td>${idCarro(c)}</td><td>${esc(c.empresas?.nombre) || '—'}</td>
             ${cifrasFila(n(f.dias_trabajados), n(f.producido), n(f.pago_conductor))}
             <td class="texto-largo" title="${esc(f.novedades)}">${esc(f.novedades) || '—'}</td></tr>`;
         }).join('') + `<tr class="totales"><td colspan="3">Total</td>${cifrasFila(tot.dias, tot.prod, tot.pago)}<td></td></tr>`
@@ -928,7 +1228,7 @@ async function pintarIngresos() {
   $('#t-ingresos').innerHTML = claves.length
     ? claves.map((k) => {
         const g = grupos[k], c = carroDe[k] || {};
-        const nombre = ver === 'carro' ? `<td>${esc(c.numero_interno)}</td><td>${esc(c.empresas?.nombre) || '—'}</td>`
+        const nombre = ver === 'carro' ? `<td>${idCarro(c)}</td><td>${esc(c.empresas?.nombre) || '—'}</td>`
                                        : `<td colspan="2">${nombreMes(k + '-01')}</td>`;
         return `<tr>${nombre}<td class="num">${g.semanas}</td>${cifrasFila(g.dias, g.prod, g.pago)}</tr>`;
       }).join('') + `<tr class="totales"><td colspan="2">Total</td><td class="num">${filas.length}</td>${cifrasFila(tot.dias, tot.prod, tot.pago)}</tr>`
@@ -956,9 +1256,21 @@ function prepararFiltrosGastos() {
   filtrosGastosListos = true;
 }
 
-async function pintarGastos() {
+const ventanaGasto = ventanaConFormulario('#dlg-gasto', 'Hay un gasto sin guardar. ¿Quieres descartarlo?');
+
+$('#btn-nuevo-gasto').addEventListener('click', () => {
   const form = $('#form-gasto');
-  if (!form.elements.fecha.value) form.elements.fecha.value = hoyISO();
+  const carro = form.elements.vehiculo_id.value;   // se conserva el último carro usado
+  form.reset();
+  if (carro) form.elements.vehiculo_id.value = carro;
+  form.elements.fecha.value = hoyISO();
+  mensaje('#msg-gasto', '');
+  mensaje('#msg-gasto-guardado', '');
+  ventanaGasto.abrir();
+});
+
+async function pintarGastos() {
+  mensaje('#msg-gasto-guardado', '');
   if (!filtrosGastosListos) prepararFiltrosGastos();
   await pintarListaGastos();
 }
@@ -983,7 +1295,7 @@ async function pintarListaGastos() {
 
   const carroDe = Object.fromEntries(carros.map((c) => [c.id, c]));
   $('#t-gastos').innerHTML = filas.length
-    ? filas.slice(0, MAX_FILAS_GASTOS).map((g) => `<tr><td>${fecha(g.fecha)}</td><td>${esc(carroDe[g.vehiculo_id]?.numero_interno)}</td>
+    ? filas.slice(0, MAX_FILAS_GASTOS).map((g) => `<tr><td>${fecha(g.fecha)}</td><td>${idCarro(carroDe[g.vehiculo_id])}</td>
         <td>${esc(NOMBRE_CATEGORIA[g.categoria] || g.categoria)}</td><td>${esc(g.descripcion) || '—'}</td>
         <td class="num">${pesos(g.valor)}</td></tr>`).join('')
     : `<tr><td colspan="5" class="vacio">${hayFiltro ? 'No hay gastos con estos filtros.' : 'Aún no hay gastos.'}</td></tr>`;
@@ -992,25 +1304,44 @@ async function pintarListaGastos() {
 $('#form-gasto').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const f = new FormData(ev.target);
+  const valor = aNumero(f.get('valor'));
+  if (valor < 1) { mensaje('#msg-gasto', 'Escribe un valor mayor que cero.', 'error'); return; }
+  mensaje('#msg-gasto', 'Guardando…');
+  ventanaGasto.ocupado(true);
   const { error: err } = await db.from('gastos').insert({
     vehiculo_id: f.get('vehiculo_id'), fecha: f.get('fecha'), categoria: f.get('categoria'),
-    valor: Number(f.get('valor')), descripcion: f.get('descripcion').trim() || null,
+    valor, descripcion: f.get('descripcion').trim() || null,
     kilometraje: f.get('kilometraje') ? Number(f.get('kilometraje')) : null, proveedor: f.get('proveedor').trim() || null,
   });
+  ventanaGasto.ocupado(false);
   if (err) { mensaje('#msg-gasto', error(err), 'error'); return; }
-  const carro = ev.target.elements.vehiculo_id.value;
-  ev.target.reset();
-  ev.target.elements.vehiculo_id.value = carro;
-  mensaje('#msg-gasto', 'Gasto guardado.', 'bien');
+  ventanaGasto.cerrar();
+  const interno = carros.find((c) => c.id === f.get('vehiculo_id'))?.numero_interno;
+  mensaje('#msg-gasto-guardado', `Gasto de ${pesos(valor)} guardado${interno ? ' para el interno ' + interno : ''}.`, 'bien');
   pintarListaGastos();
 });
 
 // =====================================================================
 // 10. CONDUCTORES
 // =====================================================================
+const ventanaAsignar = ventanaConFormulario('#dlg-asignar', 'La asignación no se ha guardado. ¿Quieres descartarla?');
+const ventanaConductor = ventanaConFormulario('#dlg-conductor', 'Hay un conductor sin guardar. ¿Quieres descartarlo?');
+
+$('#btn-asignar').addEventListener('click', () => {
+  ventanaAsignar.form.reset();
+  ventanaAsignar.form.elements.fecha.value = hoyISO();
+  mensaje('#msg-asignar', '');
+  ventanaAsignar.abrir();
+});
+$('#btn-nuevo-conductor').addEventListener('click', () => {
+  ventanaConductor.form.reset();
+  mensaje('#msg-conductor', '');
+  ventanaConductor.abrir();
+});
+
 async function pintarConductores() {
-  const form = $('#form-asignar');
-  if (!form.elements.fecha.value) form.elements.fecha.value = hoyISO();
+  mensaje('#msg-asignado', '');
+  mensaje('#msg-conductor-guardado', '');
   const orden = (a, b) => String(a.numero_interno).localeCompare(String(b.numero_interno), 'es', { numeric: true });
   $('#t-asignados').innerHTML = [...actuales].sort(orden).map((a) => `<tr><td>${esc(a.numero_interno)}</td>
       <td><span class="placa">${esc(a.placa)}</span></td><td>${esc(a.conductor) || '—'}</td><td>${fecha(a.fecha_inicio)}</td></tr>`).join('')
@@ -1024,27 +1355,37 @@ async function pintarConductores() {
 $('#form-conductor').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const f = new FormData(ev.target);
+  mensaje('#msg-conductor', 'Guardando…');
+  ventanaConductor.ocupado(true);
   const { error: err } = await db.from('conductores').insert({
     nombre: f.get('nombre').trim(), cedula: f.get('cedula').trim(), telefono: f.get('telefono').trim() || null,
     categoria_licencia: f.get('categoria_licencia').trim() || null, vence_licencia: f.get('vence_licencia') || null,
   });
+  ventanaConductor.ocupado(false);
   if (err) { mensaje('#msg-conductor', error(err), 'error'); return; }
-  ev.target.reset();
-  mensaje('#msg-conductor', 'Conductor guardado.', 'bien');
+  ventanaConductor.cerrar();
   await cargarBase();
   pintarConductores();
+  mensaje('#msg-conductor-guardado', `Conductor guardado: ${f.get('nombre').trim()}.`, 'bien');
 });
 
 $('#form-asignar').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const f = new FormData(ev.target);
+  mensaje('#msg-asignar', 'Guardando…');
+  ventanaAsignar.ocupado(true);
   const { error: err } = await db.rpc('asignar_conductor', {
     p_vehiculo: f.get('vehiculo'), p_conductor: f.get('conductor'), p_fecha: f.get('fecha'),
   });
+  ventanaAsignar.ocupado(false);
   if (err) { mensaje('#msg-asignar', error(err), 'error'); return; }
-  mensaje('#msg-asignar', 'Conductor asignado. La asignación anterior del carro quedó cerrada.', 'bien');
+  const interno = carros.find((c) => c.id === f.get('vehiculo'))?.numero_interno;
+  const nombre = conductores.find((k) => k.id === f.get('conductor'))?.nombre;
+  const habiaOtro = actuales.some((a) => a.vehiculo_id === f.get('vehiculo') && a.conductor);
+  ventanaAsignar.cerrar();
   await cargarBase();
   pintarConductores();
+  mensaje('#msg-asignado', `Interno ${interno} asignado a ${nombre}.${habiaOtro ? ' La asignación anterior del carro quedó cerrada.' : ''}`, 'bien');
 });
 
 iniciar();
